@@ -94,7 +94,7 @@ Notes and stored questions stay in the language of the materials. That is fine: 
 
 ## 6. Next step
 
-Confirm in one or two lines what was saved (exam, date, daily time). Then, by the materials answer:
+Confirm in one or two lines what was saved (exam, date, daily time). When an exam that already has a roadmap changed its date or daily time, also show the new plan in a few lines from `le.py --exam <slug> status` (`plan`): days left, new topics a day (`new_per_day`), all topics studied by (`learn_until`), review-only days at the end (`review_days`) and the recommended mock exams (`mocks.dates`). Then, by the materials answer:
 
 - **Now** or **look for them**: follow `../add/SKILL.md` (with "look for them", start at its `le.py find` step).
 - **Later**: tell them to run `/learn:add` whenever they have the files, and that they can drag a file or folder into the window.

@@ -31,7 +31,8 @@
   "done": "✅ Obiettivo di oggi raggiunto — /learn per esercitarti ancora",
   "others": "📚 Anche: {list}",
   "in_days": "{n} {days}",
-  "exam_today_short": "oggi"
+  "exam_today_short": "oggi",
+  "mock_due": "📝 Oggi è consigliata una simulazione — /learn:exam"
  },
  "edu": {
   "secondary": "Scuola superiore",
@@ -130,7 +131,12 @@
   "copied": "Copiato. Incollalo in Claude Code e premi Invio:",
   "copyFail": "Copia questo comando in Claude Code:",
   "reviewKind": "Ripasso",
-  "exams": "I tuoi esami"
+  "exams": "I tuoi esami",
+  "mockDue": "📝 Oggi è consigliata una simulazione: /learn:exam",
+  "mocksPlanned": "Consigliate",
+  "examModel": "Esame modello",
+  "expandAll": "Espandi tutto",
+  "collapseAll": "Comprimi tutto"
  },
  "achievements": {
   "first_session": ["Primo passo", "Completa la tua prima sessione"],

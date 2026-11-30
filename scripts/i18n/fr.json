@@ -31,7 +31,8 @@
   "done": "✅ Objectif du jour atteint — /learn pour t'entraîner encore",
   "others": "📚 Aussi : {list}",
   "in_days": "{n} {days}",
-  "exam_today_short": "aujourd'hui"
+  "exam_today_short": "aujourd'hui",
+  "mock_due": "📝 Un examen blanc est recommandé aujourd'hui — /learn:exam"
  },
  "edu": {
   "secondary": "Secondaire / lycée",
@@ -130,7 +131,12 @@
   "copied": "Copié. Collez-le dans Claude Code et appuyez sur Entrée :",
   "copyFail": "Copiez cette commande dans Claude Code :",
   "reviewKind": "Révision",
-  "exams": "Vos examens"
+  "exams": "Vos examens",
+  "mockDue": "📝 Un examen blanc est recommandé aujourd'hui : /learn:exam",
+  "mocksPlanned": "Recommandés",
+  "examModel": "Sujet modèle",
+  "expandAll": "Tout déplier",
+  "collapseAll": "Tout replier"
  },
  "achievements": {
   "first_session": ["Premier pas", "Termine ta première séance"],

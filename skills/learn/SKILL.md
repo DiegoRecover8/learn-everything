@@ -35,14 +35,14 @@ Each action has its own command. When the learner reaches one through `/learn` o
 | review a topic, unit or material ("quiz me on unit 2") | `/learn:review` | `../review/SKILL.md` |
 | mock exam | `/learn:exam` | `../exam/SKILL.md` |
 | "how am I doing?", dashboard | `/learn:dashboard` | `../dashboard/SKILL.md` |
-| exams, backups, export, delete | `/learn:data` | `../data/SKILL.md` |
+| exams, backups, export, delete an exam or the whole profile | `/learn:data` | `../data/SKILL.md` |
 
 ## Starting a session
 
 1. Run `le.py status`. With no profile (`next_action` is `setup`), follow `../setup/SKILL.md` and stop here.
 2. **Which exam, and what to do.** One AskUserQuestion call, before anything else:
    - If `choose_exam` is true (several exams) and the learner did not name one: question "Which exam?", one option per exam from `exams` (name; description with days left and today's reviews and new topics), the active one first, plus "➕ New exam". With more than 3 exams, show the 3 with most to do today; the learner can type another.
-   - Always, when the chosen exam is ready to study (its `next_action` is `study` or `done`): question "What do you want to do?" with "📅 Today's plan (recommended)", "🔁 Review a topic or material", "📝 Mock exam".
+   - Always, when the chosen exam is ready to study (its `next_action` is `study` or `done`): question "What do you want to do?" with "📅 Today's plan (recommended)", "🔁 Review a topic or material", "📝 Mock exam". When `plan.mocks.due` is true, a mock exam is planned for these days: put "📝 Mock exam (recommended today)" first instead, with "📅 Today's plan" second. Mocks are optional: if the learner prefers today's plan, mention the mock once at the end of the session and do not insist.
    - Skip the call when neither question applies.
 3. Once the exam is known, run `le.py switch <slug>` (the session-start lines follow the exam studied last) and, if it is not the one `status` described, `le.py --exam <slug> status`.
 4. "Review" → `../review/SKILL.md`. "Mock exam" → `../exam/SKILL.md`. "➕ New exam" → `../setup/SKILL.md`. Otherwise go by `next_action`:
@@ -64,8 +64,8 @@ Each action has its own command. When the learner reaches one through `/learn` o
 5. **Never edit the JSON files by hand.** All changes go through `le.py`. The only files you write directly are the notes `sources/<id>.md`.
 6. **Stay inside the data folder.** Write nothing outside the folder `le.py` reports as `home`. Never modify or delete the learner's original files.
 7. **Never fake progress.** Report streak, XP, level and achievements exactly as `le.py` returns them. Do not invent or round them.
-8. **Deleting needs an explicit yes.** Ask before `delete`, `restore --force`, `roadmap set --drop` or `source remove`.
-9. **Always record.** A session that is not sent to `le.py record` did not happen: no streak, no scheduling. If the learner stops halfway, record what was answered so far.
+8. **Deleting needs an explicit yes.** Ask before `delete`, `reset`, `restore --force`, `roadmap set --drop` or `source remove`.
+9. **Always record.** A session that is not sent to `le.py record` did not happen: no streak, no scheduling. If the learner stops halfway, record what was answered so far. Saving is your job, not the learner's: never write "record", "now record" or the command name to them. Before the call, say at most one short line in their language, such as "💾 Guardando tu sesión…" / "💾 Saving your session…", then give the results.
 10. **Save tokens.** Read only what the step needs: `le.py notes <topic>` instead of whole notes files, the session file once, no command output repeated back to the learner.
 11. **One exam per conversation.** Once the exam is chosen, put `--exam <slug>` in every `le.py` command for the rest of the conversation (`le.py --exam fisica-ii next`). The learner may have another window open studying another exam; this keeps the two apart. XP, streak and achievements are shared and safe to update from both.
 

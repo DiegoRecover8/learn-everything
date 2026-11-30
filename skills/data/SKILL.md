@@ -1,6 +1,6 @@
 ---
 name: data
-description: Learn Everything — list or switch exams, back up, export, restore or delete your study data.
+description: Learn Everything — list or switch exams, back up, export, restore or delete your study data, or delete the whole profile.
 disable-model-invocation: true
 allowed-tools: Read, Bash, AskUserQuestion
 ---
@@ -49,15 +49,28 @@ Ask the learner what they want (AskUserQuestion with the most likely options), t
 | Export an exam to a zip | `le.py export [--out <file.zip>]` |
 | Restore an export | `le.py restore <file.zip>` (add `--force` to replace an existing exam) |
 | Delete an exam | `le.py delete <slug> --confirm <slug>` |
+| Delete the whole profile (learner, XP, streak, achievements and every exam) | `le.py reset --confirm everything` (see below) |
 
 ## Safety rules
 
-- **Ask before anything destructive**: `delete`, `restore --force`, `source remove`, `roadmap set --drop`. Say exactly what will be removed and wait for a clear yes.
+- **Ask before anything destructive**: `delete`, `reset`, `restore --force`, `source remove`, `roadmap set --drop`. Say exactly what will be removed and wait for a clear yes.
 - `delete` moves the exam to `.trash/`; it does not erase it. XP, streak and achievements are kept. To undo, move the folder back from `.trash/`. To free the space, the learner empties `.trash/` themselves.
 - `restore` never overwrites the current profile, so the live streak and XP are safe.
 - Before a risky change, offer `le.py export` first.
 - A backup is taken automatically before every write. To roll back, copy the files from the newest folder in `.backups/` over the current ones, after confirming with the learner.
 - Do not edit the JSON files by hand, and do not touch anything outside the data folder.
+
+## Deleting the whole profile
+
+For a learner who wants to start from zero, or to leave no study data behind.
+
+1. Run `le.py list` and `le.py status`, and tell them exactly what goes: their name, level, XP, streak and achievements, and every exam by name with its questions, notes, sessions and dashboard. Their original files (PDFs, slides) are never touched.
+2. Offer `le.py export` for each exam first, in case they want to keep something.
+3. Ask for confirmation with AskUserQuestion, the safe option first: "↩️ No, keep everything", "🗑️ Yes, delete my whole profile". Only a clear yes continues.
+4. Run `le.py reset --confirm everything`. Everything is moved to `.trash/profile-<date>/` (`moved_to`), so it can still be recovered by moving the files back. Say so, and that emptying `.trash` frees the space for good.
+5. The next `/learn` starts a fresh setup.
+
+To delete only one exam, use `delete` instead: the profile, XP and streak stay.
 
 ## Moving to another computer
 

@@ -4,6 +4,22 @@ All notable changes are listed here. The project follows [semantic versioning](h
 
 ## Unreleased
 
+## 0.3.0 — 2026-11-30
+
+### Added
+
+- **Past exams as models for mock exams.** When you load a past or sample exam, it is saved as an exam model (`"role": "exam"` in `le.py source add`) instead of study material. `/learn:exam` then offers a mock with the same format: number of questions, sections, types, scoring, penalties and time. `le.py mock` lists the models, and the dashboard marks them.
+- **Recommended mock exams in the plan.** With an exam date, the plan recommends a mock 4 weeks, 2 weeks, 1 week and 2 days before the exam (`plan.mocks`). On those days `/learn` offers the mock first, the session-start lines mention it and the dashboard shows it. It stays optional.
+- **The full plan before you confirm it.** When a roadmap is built, Claude first previews it with `le.py roadmap set --dry-run` and shows every unit and topic with its weight, topics per day, the day the syllabus is done (`learn_until`), the review-only days (`review_days`), the daily reviews and the recommended mock dates. Nothing is saved until you say yes.
+- **Delete the whole profile** from `/learn:data` (`le.py reset --confirm everything`): the learner, XP, streak, achievements and every exam go to `.trash/`, after an explicit confirmation.
+
+### Changed
+
+- **More feedback on wrong answers.** A wrong answer now gets the correct answer, why yours does not work, why the right one does, and an example or a trick to remember it. A right answer still gets one short line.
+- **The content map is an interactive tree.** Units fold and unfold, with "Expand all" and "Collapse all" and a progress bar per unit. Big exams open only the unit you are on, and the choice is remembered. The roadmap folds by unit the same way. With many or long topics, the old map broke its connecting lines and could grow past 10,000 pixels.
+- Saving a session no longer shows "now record" or the command name: Claude says a short "💾 Saving your session…" in your language.
+- True-or-false questions offer exactly two options. The free-text choice that Claude Code adds to every question cannot be removed, so an answer typed there is graded as well.
+
 ## 0.2.3 — 2026-11-19
 
 ### Fixed
