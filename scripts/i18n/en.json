@@ -31,7 +31,8 @@
   "done": "✅ Today's goal is done — /learn for extra practice",
   "others": "📚 Also: {list}",
   "in_days": "{n} {days}",
-  "exam_today_short": "today"
+  "exam_today_short": "today",
+  "mock_due": "📝 A mock exam is recommended today — /learn:exam"
  },
  "edu": {
   "secondary": "Secondary school",
@@ -130,7 +131,12 @@
   "copied": "Copied. Paste it in Claude Code and press Enter:",
   "copyFail": "Copy this command into Claude Code:",
   "reviewKind": "Review",
-  "exams": "Your exams"
+  "exams": "Your exams",
+  "mockDue": "📝 A mock exam is recommended today: /learn:exam",
+  "mocksPlanned": "Recommended",
+  "examModel": "Exam model",
+  "expandAll": "Expand all",
+  "collapseAll": "Collapse all"
  },
  "achievements": {
   "first_session": ["First step", "Complete your first session"],

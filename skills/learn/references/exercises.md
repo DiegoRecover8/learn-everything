@@ -38,7 +38,8 @@ Favour the types that match the exam:
 
 One question at a time, then wait.
 
-- `mcq`, `tf`: use AskUserQuestion with the options, so the learner can click. Shuffle the options. Do not mark any option as recommended and do not put hints in the descriptions.
+- `mcq`, `tf`: use AskUserQuestion with the options, so the learner can click. Shuffle the options. Do not mark any option as recommended and do not put hints in the descriptions. For `tf`, the options are exactly "✅ True" and "❌ False" (in the learner's language), nothing else.
+- AskUserQuestion always adds its own free-text choice ("Other") at the end. You cannot remove it, so do not mention it and never add an option of your own like "Other" or "I don't know". If the learner types there anyway, grade what they wrote (for a `tf`, "verdadero", "V", "yes" and so on count as true).
 - `multi`: AskUserQuestion with `multiSelect`.
 - `cloze`, `short`, `essay`, `order`, `match`: ask in the conversation and let them type. For `order` and `match`, show the items shuffled.
 
@@ -65,16 +66,31 @@ The script schedules the next review from this number, so grade honestly.
 
 ## Feedback
 
-Right after each answer, briefly:
+Right after each answer. How much depends on the result: a right answer needs little, a wrong one is where the learning happens.
+
+**Right (quality 3 or more): brief.**
 
 ```
-✅ Correct!  (or ❌ Not quite.)
-Why: one or two sentences with the reason, not just the fact.
-Correct answer: … (only if they were wrong or incomplete)
-📄 Source: Tema 1, p. 9
+✅ Correct! One sentence with the reason, not just the fact.
+📄 Tema 1, p. 9
 ```
 
-- When right: confirm and add one sentence that reinforces the reason. Do not over-explain.
-- When wrong: say what part was right, name the mistake, give the correct answer and the reason. If it is a classic confusion, name it ("this mixes up field and potential").
-- For `essay`: say which rubric points were covered and which were missing.
+Do not over-explain. If it was right but shaky (quality 3), add the one detail that would have made it sure.
+
+**Wrong or incomplete (quality 2 or less): explain properly.** Spend the extra tokens here; it is what the learner needs.
+
+```
+❌ Not quite.
+✔️ Correct answer: …
+🔍 Why your answer doesn't work: what their choice actually describes, or the step where the reasoning went wrong.
+💡 Why the correct one is right: the rule or definition from the notes, in two or three sentences.
+🧩 Example or trick to remember it: a short case, a contrast table of the two ideas they mixed up, or a memory hook.
+📄 Tema 1, p. 9
+```
+
+- Start from what they got right, if anything, and name the exact mistake. If it is a classic confusion, name it ("this mixes up field and potential").
+- For `mcq` and `tf`, also say in one line why the option they picked is tempting but wrong.
+- For `essay`: list which rubric points were covered and which were missing, and show in one or two sentences how the missing ones would be written.
+- For problems: show the step where it went off, then the correct step.
+- Keep it to about 6 to 10 lines. If they still look lost, offer to go over the idea again from the notes before the next question.
 - Never just say "wrong". Never mock. Never inflate a wrong answer into a right one.

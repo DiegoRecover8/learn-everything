@@ -957,6 +957,104 @@ class TestLabels(Base):
         self.assertIn("non-empty", self.run_le("labels", "set", ok=False, payload={"units": [{"id": "u1", "name": " "}]}))
 
 
+class TestPlanDetails(Base):
+    def setUp(self):
+        super().setUp()
+        self.init(exam_date=day(40))
+
+    def test_plan_says_when_learning_ends_and_review_starts(self):
+        p = self.roadmap(4)["plan"]
+        # 40 days, the last 8 for review only; 4 topics at 1 a day: all studied by day 3
+        self.assertEqual((p["review_days"], p["learn_until"], p["new_per_day"]), (8, day(3), 1))
+
+    def test_mock_exams_are_planned_before_the_exam(self):
+        self.roadmap(4)
+        m = self.run_le("status")["plan"]["mocks"]
+        self.assertEqual(m["dates"], [day(12), day(26), day(33), day(38)])
+        self.assertEqual((m["next"], m["due"]), (day(12), False))  # nothing studied yet
+        self.run_le("record", payload={"studied_topics": ["t1"], "new_cards": [self.card("t1", 5)]})
+        self.today = day(12)
+        st = self.run_le("status")
+        self.assertTrue(st["plan"]["mocks"]["due"])
+        self.assertTrue(st["exams"][0]["today"]["mock_recommended"])
+        self.assertIn("mock exam is recommended today", self.run_le("status", "--hook"))
+        self.today = day(14)  # missed by two days: still recommended
+        self.assertTrue(self.run_le("status")["plan"]["mocks"]["due"])
+        card = self.read("fisica-ii/cards.json")["cards"][0]["id"]
+        self.run_le("record", payload={"kind": "mock", "answers": [{"card": card, "quality": 5}]})
+        self.assertFalse(self.run_le("status")["plan"]["mocks"]["due"])
+        self.today = day(26)
+        self.assertTrue(self.run_le("status")["plan"]["mocks"]["due"])
+        self.today = day(30)  # more than MOCK_GRACE days late: no longer pushed
+        self.assertFalse(self.run_le("status")["plan"]["mocks"]["due"])
+        self.assertEqual(self.run_le("status")["plan"]["mocks"]["dates"], [day(33), day(38)])
+
+    def test_no_mocks_without_a_date(self):
+        self.run_le("init", payload={"exam": {"slug": "fisica-ii", "exam_date": None}})
+        self.assertEqual(self.roadmap(4)["plan"]["mocks"], {"dates": [], "next": None, "due": False})
+
+    def test_roadmap_dry_run_saves_nothing(self):
+        r = self.run_le("roadmap", "set", "--dry-run", payload={"units": [
+            {"name": "U", "topics": [{"name": "A", "weight": 2}, {"name": "B"}]}]})
+        self.assertTrue(r["dry_run"])
+        self.assertEqual((r["topics"], r["total_weight"], r["plan"]["topics_pending"]), (2, 3.0, 2))
+        self.assertEqual(self.read("fisica-ii/exam.json")["units"], [])
+        self.roadmap(4)
+        self.run_le("record", payload={"studied_topics": ["t1"], "new_cards": [self.card("t1", 5)]})
+        r = self.run_le("roadmap", "set", "--dry-run", payload={"units": [{"name": "U", "topics": [{"name": "Z"}]}]})
+        self.assertEqual((r["would_drop_cards"], r["topics_with_cards_removed"]), (1, ["Topic 0"]))
+        self.assertEqual(len(self.read("fisica-ii/cards.json")["cards"]), 1)  # still there
+
+
+class TestExamModels(Base):
+    def setUp(self):
+        super().setUp()
+        self.init(exam_date=day(30))
+        f = self.files / "junio-2024.txt"
+        f.write_text("1. Question (1 pt)", encoding="utf-8")
+        self.model = self.run_le("source", "add", payload={
+            "path": str(f), "title": "June 2024", "summary": "30 MCQ, -0.33, 60 min", "role": "exam"})
+
+    def test_model_is_listed_and_offered_to_mock_exams(self):
+        self.assertEqual(self.run_le("source", "list")["sources"][0]["role"], "exam")
+        self.assertEqual(self.run_le("status")["exam_models"], 1)
+        self.roadmap(2)
+        self.run_le("record", payload={"studied_topics": ["t1"], "new_cards": [self.card("t1", 5)]})
+        self.assertEqual(self.run_le("mock")["models"], [])  # no notes written yet
+        Path(self.model["notes_path"]).write_text("## Format\n30 MCQ", encoding="utf-8")
+        m = self.run_le("mock")
+        self.assertEqual(m["models"], [{"id": "s1", "title": "June 2024"}])
+        sess = json.loads(Path(m["session_file"]).read_text(encoding="utf-8"))
+        self.assertEqual(sess["models"][0]["notes_path"], self.model["notes_path"])
+        html = Path(self.run_le("dashboard", "--no-open")["dashboard"]).read_text(encoding="utf-8")
+        data = json.loads(html.split("const DATA = ", 1)[1].split(";\n", 1)[0].replace("<\\/", "</"))
+        self.assertEqual(data["sources"][0]["role"], "exam")
+
+    def test_role_is_checked_and_can_be_changed(self):
+        self.assertIn("role must be", self.run_le("source", "add", payload={
+            "pasted": True, "title": "X", "role": "slides"}, ok=False))
+        f = self.files / "junio-2024.txt"
+        self.run_le("source", "add", payload={"path": str(f), "role": "notes"})
+        self.assertEqual(self.run_le("source", "list")["sources"][0]["role"], "notes")
+
+
+class TestReset(Base):
+    def test_reset_moves_everything_to_trash(self):
+        self.init()
+        self.run_le("init", payload={"exam": {"name": "Historia"}})
+        self.run_le("export")
+        self.assertIn("--confirm everything", self.run_le("reset", ok=False))
+        self.assertIn("--confirm everything", self.run_le("reset", "--confirm", "Ana", ok=False))
+        r = self.run_le("reset", "--confirm", "everything")
+        self.assertEqual(sorted(r["exams_deleted"]), ["fisica-ii", "historia"])
+        dest = Path(r["moved_to"])
+        self.assertTrue((dest / "profile.json").exists() and (dest / "historia" / "exam.json").exists())
+        self.assertFalse((self.home / "profile.json").exists())
+        self.assertEqual(self.run_le("status")["next_action"], "setup")
+        self.assertEqual(sorted(p.name for p in self.home.iterdir() if not p.name.startswith(".")), [])
+        self.assertIn("profile.json", r["moved"])
+
+
 class TestPluginLayout(unittest.TestCase):
     def frontmatter(self, path):
         text = path.read_text(encoding="utf-8")

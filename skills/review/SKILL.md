@@ -43,7 +43,9 @@ For each topic, in order:
 
 If the same idea fails twice, stop and re-explain it before going on.
 
-## 4. Record
+## 4. Save
+
+Say at most one short line ("💾 Saving your review…", in their language; never "record" or the command name), then:
 
 ```bash
 le.py --exam <slug> record <<'JSON'

@@ -36,6 +36,8 @@ le.py source check "<file or folder>" ["<another>" ...]
 
 Folders are scanned recursively. Each file comes back as `new`, `known` (already loaded, skip it), `unsupported` or `not_found`. If everything is `known`, say so and stop.
 
+**Past or model exams.** A past exam, a sample exam or a teacher's practice exam is not study material: it shows what the real exam looks like. If a file looks like one (its name says exam, examen, parcial, final, test, convocatoria, model…, or its pages are numbered questions with points), or the learner says so, confirm with AskUserQuestion: "📝 It's an exam model" / "📚 It's study material". Exam models are registered with `"role": "exam"` (step 4) and used by `/learn:exam` to build mock exams with the same format.
+
 **Before reading, warn the learner**, in their language and in one or two lines: how many files you are about to read, that this first read can take a few minutes (longer for long PDFs), and that it happens only once, because later sessions use the notes you save. Then start without waiting for an answer.
 
 ## 3. Read each new file
@@ -66,6 +68,8 @@ JSON
 
 For pasted material, send `{"pasted": true, "title": "...", "summary": "..."}` instead of `path`. Write `title` and `summary` in the learner's language (the dashboard lists them).
 
+For an exam model add `"role": "exam"`, and make the `summary` describe its format: "Final exam, June 2024: 30 multiple-choice questions, −0.33 per wrong answer, 60 minutes". The same call with `"role"` on a file already loaded changes its role.
+
 It returns the source `id` (for example `s1`) and `notes_path`.
 
 ## 5. Write the notes
@@ -82,6 +86,8 @@ Write the notes with the Write tool to `notes_path`. These notes replace the ori
 
 For a long file, write the notes as you go instead of holding the whole document in memory: the first part with the Write tool, then each next part appended in Bash with `cat >> "<notes_path>" <<'EOF'` … `EOF`. To change something already written (a heading, a page range), use the Edit tool. Do not use `sed -i`: it takes different arguments on macOS and Linux and fails on one of them.
 
+**Notes of an exam model.** Copy every question faithfully, with its number, points and options, plus the instructions, the scoring rules, the time allowed and the answers or solutions if the file has them. Start the notes with a short `## Format` section: number of questions, sections, types, scoring, penalties, time.
+
 Repeat steps 3 to 5 for each new file.
 
 ## 6. Build or update the roadmap
@@ -96,8 +102,36 @@ When all files are in, propose the roadmap. If one already exists, get it with `
 - `concepts`: 3 to 6 key terms, a few words each. They make up the content map of the dashboard.
 - Write unit and topic names, summaries and concepts **in the learner's language**, whatever the language of the materials: the dashboard shows them. The notes themselves stay in the original language.
 - Cover everything in the materials. Do not add topics the materials do not cover.
+- Exam models (`"role": "exam"`) are not topics. Use them only to set weights: a topic that comes up often in past exams weighs more.
 
-Show the proposal as a short outline and ask if it looks right (order, missing topics, weights). Then save it:
+**Preview the plan before asking.** Send the proposal with `--dry-run` first. It saves nothing and returns the plan that roadmap would give:
+
+```bash
+le.py roadmap set --dry-run <<'JSON'
+{"units": [ ...the same payload as below... ]}
+JSON
+```
+
+Then show the learner the proposal **in detail**, so they know exactly what they are agreeing to. Use this layout, in their language, with every number taken from the `--dry-run` output (`plan`, `exam`):
+
+```
+🗺️ Roadmap: 5 units · 18 topics
+  1. Electrostática (4 topics)
+     • Ley de Coulomb ★★ · Campo eléctrico ★★ · Potencial ★★★ · Condensadores ★
+  2. …
+
+📅 Study plan
+  • Exam: 20 Jan 2027 → 52 days left · 30 min a day
+  • New topics: 1 a day (new_per_day), all studied by 3 Jan (learn_until)
+  • Review only: the last 10 days (review_days)
+  • Every day: up to 20 reviews (review_cap) of what is due
+  • 📝 Recommended mock exams: 23 Dec · 6 Jan · 13 Jan · 18 Jan (mocks.dates)
+  • Goal: high mark · format: mixed
+```
+
+★ marks the weight (★ normal, ★★ important, ★★★ central). With no exam date, give `finish_estimate` instead of the date lines and say mocks are not scheduled. If `overload` is true, say plainly that the plan is tight and what would fix it (more minutes a day, a later date, or dropping low-weight topics). If `would_drop_cards` is more than 0, name the topics in `topics_with_cards_removed` and say their questions would be deleted.
+
+Then ask with AskUserQuestion: "✅ Looks good, save it", "✏️ Change topics or weights", "⏱️ Change daily time or date". Change what they ask (time and date through `le.py init`, see `../setup/SKILL.md`), preview again, and only save when they confirm:
 
 ```bash
 le.py roadmap set <<'JSON'
@@ -118,4 +152,4 @@ If the exam still has a provisional name (the learner chose "Name it from my mat
 
 ## 7. Close
 
-Tell the learner in two or three lines: how many files and topics, the daily plan the command returned (`new_per_day`, `days_left`), and whether `overload` is true. If it is, say plainly that the plan is tight and suggest more daily time or trimming low-weight topics. Then offer to start the first session now (`/learn`).
+Tell the learner in two or three lines: how many files (and exam models) and topics, and that the plan they confirmed is saved. Do not repeat the whole plan. Then offer to start the first session now (`/learn`).

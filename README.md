@@ -6,7 +6,7 @@
 
 A plugin for [Claude Code](https://claude.com/claude-code)
 
-[![Version](https://img.shields.io/badge/version-0.2.3-2a78d6)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-2a78d6)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0ca30c)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-3776ab)](https://www.python.org/)
 [![Tests](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml/badge.svg)](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml)
@@ -31,9 +31,9 @@ https://github.com/user-attachments/assets/e3641ba7-4212-4db5-afcc-65499a3eeaa2
 | 🧑‍🏫 **Explains, then tests** | Short interactive explanations taken from your notes, then multiple choice, true or false, fill the gap, short answer, open questions, ordering and matching. |
 | 🔁 **Spaced repetition** | SM-2 brings each question back at the right moment, and always before the exam. |
 | 🎯 **Review what you choose** | A topic, a whole unit, everything from one PDF, or your weakest topics, whenever you want. Also from a button on each topic of the dashboard. |
-| 📝 **Mock exams** | No feedback until the end, then a mark and a breakdown by topic. |
+| 📝 **Mock exams** | No feedback until the end, then a mark and a breakdown by topic. Load a past exam and the mock copies its format: number of questions, types, scoring and time. The plan recommends one 4 weeks, 2 weeks, 1 week and 2 days before the exam. |
 | 🔥 **Streaks, XP, levels, 16 achievements** | Plus streak freezes, so one bad day does not wipe out your streak. |
-| 📊 **Dashboard** | One local HTML page: countdown, content map, roadmap, strong and weak topics, activity, accuracy and reviews ahead. Light and dark mode. |
+| 📊 **Dashboard** | One local HTML page: countdown, content map as a foldable tree, roadmap, strong and weak topics, activity, accuracy, reviews ahead and recommended mock exams. Light and dark mode. |
 | 👋 **A recap every time you come back** | What you covered last time, where you are strong, what to work on, and today's plan. |
 | 📚 **Several exams at once** | Each subject keeps its own roadmap, questions and dashboard; `/learn` asks which one to study. Your streak and XP are shared. |
 | 🌍 **Any language** | Study in your own language. The dashboard and the status lines come in English, Spanish, French, German, Italian and Portuguese. |
@@ -84,7 +84,7 @@ Type `/learn` and Claude Code lists them all.
 | `/learn:review` | Review a topic, a unit, a document or your weakest topics: `/learn:review gauss` |
 | `/learn:exam` | Mock exam |
 | `/learn:dashboard` | Build and open the dashboards (one per exam, with a switcher) |
-| `/learn:data` | Switch exams, back up, export, restore, delete |
+| `/learn:data` | Switch exams, back up, export, restore, delete an exam or your whole profile |
 
 You can also just say it: "test me on unit 2", "I have new slides", "how am I doing?".
 
@@ -111,7 +111,7 @@ Claude reads scans and photos itself, so no OCR tool is needed. The first read t
 
 **A session** has three parts: review the questions due today, learn the next topic on the roadmap, and practise it with new questions. It starts with a short recap and ends with your score, the XP you earned, your streak and what comes tomorrow.
 
-**The plan.** With an exam date, the topics left are spread over the days left, keeping about the last fifth (at least two days) for revision and mock exams. Without a date, it goes at a steady pace based on your daily minutes. If the plan needs more per day than your time allows, it tells you.
+**The plan.** With an exam date, the topics left are spread over the days left, keeping about the last fifth (at least two days) for revision and mock exams. Before saving it, you see the whole plan: topics per day, the day you finish the syllabus, the review days and the recommended mock exams. Without a date, it goes at a steady pace based on your daily minutes. If the plan needs more per day than your time allows, it tells you.
 
 **Reviews.** Each answer is graded from 0 to 5. A good answer pushes the question further away (1 day, 6 days, then longer each time); a bad one brings it back tomorrow. As the exam gets close, intervals are shortened so every question is seen again in time.
 
@@ -142,7 +142,7 @@ profile.json            you: XP, level, streak, achievements, shared by all your
 - Your original files are never modified or copied; only the notes made from them are kept.
 - A backup is taken before every change (the last 10 are kept in `.backups/`).
 - `/learn:data` exports an exam to a zip, restores it on another computer, or deletes it. Deleted exams go to `.trash/`, so a mistake can be undone.
-- To remove everything, delete the `~/learn-everything/` folder.
+- To remove everything, `/learn:data` can delete your whole profile (it goes to `.trash/` too), or delete the `~/learn-everything/` folder.
 
 ## ❓ FAQ
 

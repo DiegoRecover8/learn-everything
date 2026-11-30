@@ -31,7 +31,8 @@
   "done": "✅ Tagesziel erreicht — /learn für zusätzliche Übung",
   "others": "📚 Außerdem: {list}",
   "in_days": "{n} {days}",
-  "exam_today_short": "heute"
+  "exam_today_short": "heute",
+  "mock_due": "📝 Heute wird eine Probeprüfung empfohlen — /learn:exam"
  },
  "edu": {
   "secondary": "Schule (Sekundarstufe)",
@@ -130,7 +131,12 @@
   "copied": "Kopiert. In Claude Code einfügen und Enter drücken:",
   "copyFail": "Diesen Befehl in Claude Code kopieren:",
   "reviewKind": "Wiederholung",
-  "exams": "Deine Prüfungen"
+  "exams": "Deine Prüfungen",
+  "mockDue": "📝 Heute wird eine Probeprüfung empfohlen: /learn:exam",
+  "mocksPlanned": "Empfohlen",
+  "examModel": "Musterprüfung",
+  "expandAll": "Alle ausklappen",
+  "collapseAll": "Alle einklappen"
  },
  "achievements": {
   "first_session": ["Erster Schritt", "Schließe deine erste Einheit ab"],

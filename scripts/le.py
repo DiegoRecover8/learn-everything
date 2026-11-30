@@ -35,7 +35,7 @@ import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-VERSION = "0.2.3"
+VERSION = "0.3.0"
 TAG = "[Learn Everything]"
 
 SUPPORTED = {
@@ -56,6 +56,10 @@ READ_WITH = {
 CARD_TYPES = ("mcq", "multi", "tf", "cloze", "short", "essay", "order", "match")
 BACKUPS_KEPT = 10
 MAX_FREEZES = 2
+MOCK_DAYS_BEFORE = (28, 14, 7, 2)  # recommended mock exams, in days before the exam
+MOCK_GRACE = 3                     # a missed one stays recommended for this many days
+SOURCE_ROLES = ("notes", "exam")   # study material, or a past/model exam to mirror in mocks
+RESET_WORD = "everything"
 
 XP_ANSWER = {5: 10, 4: 10, 3: 7, 2: 2, 1: 2, 0: 2}
 XP_TOPIC = 20
@@ -413,7 +417,8 @@ def make_plan(exam, cards, log, day=None):
     due_now = sum(1 for c in cards["cards"] if c.get("due", key) <= key)
     reviews_done = sum(e.get("reviews", 0) for e in log if e.get("date") == key)
 
-    plan = {"days_left": None, "phase": "learn", "finish_estimate": None, "overload": False}
+    plan = {"days_left": None, "phase": "learn", "finish_estimate": None, "overload": False,
+            "review_days": 0, "learn_until": None}
     if exam.get("exam_date"):
         left = (parse_date(exam["exam_date"]) - day).days
         plan["days_left"] = left
@@ -423,6 +428,10 @@ def make_plan(exam, cards, log, day=None):
         else:
             reserve = min(max(2, int(round(left * 0.2))), max(0, left - 1))
             per_day = int(math.ceil((len(pending) + studied_today) / max(1, left - reserve)))
+            plan["review_days"] = reserve
+            if pending:
+                days = int(math.ceil((len(pending) + studied_today) / float(max(1, per_day))))
+                plan["learn_until"] = (day + dt.timedelta(days=max(0, days - 1))).isoformat()
     else:
         per_day = max(1, minutes // 30)
         if pending:
@@ -441,7 +450,27 @@ def make_plan(exam, cards, log, day=None):
         reviews_today_remaining=max(0, min(due_now, review_cap - reviews_done)),
     )
     plan["overload"] = bool(pending) and per_day * 12 > minutes
+    plan["mocks"] = mock_plan(exam, log, day, studied=len(topics) - len(pending))
     return plan
+
+
+def mock_plan(exam, log, day, studied):
+    """Recommended mock exams: 4 weeks, 2 weeks, 1 week and 2 days before the exam.
+    Fixed to the exam date, so the dates do not move from one day to the next. A date counts
+    as due for MOCK_GRACE days, until a mock is taken. Optional, but recommended."""
+    res = {"dates": [], "next": None, "due": False}
+    if not exam.get("exam_date"):
+        return res
+    exam_day = parse_date(exam["exam_date"])
+    if exam_day <= day:
+        return res
+    scheduled = sorted(exam_day - dt.timedelta(days=k) for k in MOCK_DAYS_BEFORE)
+    last = max((parse_date(e["date"]) for e in log if e.get("kind") == "mock" and e.get("date")), default=None)
+    res["dates"] = [s.isoformat() for s in scheduled if s >= day]
+    res["next"] = next((s.isoformat() for s in scheduled if s > day), None)
+    res["due"] = studied > 0 and any(day - dt.timedelta(days=MOCK_GRACE) <= s <= day and (last is None or last < s)
+                                     for s in scheduled)
+    return res
 
 
 def validate_card(c, topic_ids):
@@ -677,6 +706,7 @@ def summary(profile, d):
                    "mastered": sum(1 for v in st.values() if v == "mastered")},
         "cards": len(cards["cards"]),
         "sources": len(index["sources"]),
+        "exam_models": sum(1 for x in index["sources"] if x.get("role") == "exam"),
         "sources_missing_notes": missing,
         "recap": recap(exam, cards, log),
         "next_action": action,
@@ -718,6 +748,8 @@ def hook_lines(profile, info):
         focus.append(T["weak"].format(list=", ".join(rc["weak"])))
     if focus:
         lines.append(" · ".join(focus))
+    if plan.get("mocks", {}).get("due"):
+        lines.append(T["mock_due"])
     action = info["next_action"]
     if action in ("add", "roadmap", "done"):
         lines.append(T[action])
@@ -748,7 +780,8 @@ def exams_overview(profile):
             continue
         p = info["plan"]
         rows.append({"slug": slug, "name": info["exam"]["name"], "days_left": p["days_left"],
-                     "today": {"reviews": p["reviews_today_remaining"], "new_topics": p["new_today_remaining"]},
+                     "today": {"reviews": p["reviews_today_remaining"], "new_topics": p["new_today_remaining"],
+                               "mock_recommended": p["mocks"]["due"]},
                      "topics": info["topics"], "next_action": info["next_action"],
                      "active": slug == profile.get("active_exam")})
     return rows
@@ -871,7 +904,9 @@ def cmd_source_add(args):
     profile = get_profile()
     d = exam_dir(profile, args.exam)
     index = load(d / "sources" / "index.json")
-    meta = {k: data[k] for k in ("title", "summary", "pages", "topics") if k in data}
+    meta = {k: data[k] for k in ("title", "summary", "pages", "topics", "role") if k in data}
+    if meta.get("role", "notes") not in SOURCE_ROLES:
+        raise LEError("role must be one of %s" % ", ".join(SOURCE_ROLES))
     if data.get("pasted"):
         # material pasted or attached in the chat, with no file on disk: no hash, no dedupe
         if not data.get("title"):
@@ -919,6 +954,7 @@ def cmd_source_list(args):
     rows = []
     for s in index["sources"]:
         row = {k: s.get(k) for k in ("id", "name", "type", "pages", "title", "summary", "added")}
+        row["role"] = s.get("role", "notes")
         row["notes_path"] = str(d / s["notes"])
         row["has_notes"] = (d / s["notes"]).exists()
         rows.append(row)
@@ -2194,6 +2230,18 @@ def cmd_roadmap_set(args):
         units.append({"id": "u%d" % ui, "name": u["name"], "topics": topics})
     by = cards_by_topic(cards)
     lost = [tid for tid in by if tid not in used]
+    if args.dry_run:  # a preview: what the plan would be, saving nothing
+        exam["units"] = units
+        kept = {"version": cards.get("version", 1), "cards": [c for c in cards["cards"] if c["topic"] in used]}
+        out({"dry_run": True, "units": len(units), "topics": len(used),
+             "would_drop_cards": sum(len(by[t]) for t in lost),
+             "topics_with_cards_removed": [old[tid]["name"] for tid in lost if tid in old],
+             "total_weight": round(sum(t["weight"] for u in units for t in u["topics"]), 1),
+             "exam": {"name": exam["name"], "exam_date": exam.get("exam_date"),
+                      "daily_minutes": exam.get("daily_minutes"), "goal": exam.get("goal"),
+                      "exam_type": exam.get("exam_type")},
+             "plan": make_plan(exam, kept, read_log(d))})
+        return
     if lost and not args.drop:
         names = [old[tid]["name"] for tid in lost if tid in old]
         raise LEError("this roadmap removes topics that have cards: %s. Keep them, or rerun with "
@@ -2388,16 +2436,26 @@ def cmd_mock(args):
         item["topic_name"] = names[c["topic"]]
         items.append(item)
     st = statuses(exam, cards)
+    index = load(d / "sources" / "index.json", default={"sources": []})
+    models = exam_models(d, index)
     session = session_header(profile, exam, "mock")
-    session.update(questions=items, requested=args.n, topics=[
+    session.update(questions=items, requested=args.n, models=models, topics=[
         {"id": t["id"], "name": t["name"], "weight": t["weight"], "status": st[t["id"]],
          "notes_files": source_notes(d, t["sources"])} for _, t in all_topics(exam) if t.get("studied")])
     path = d / ".session.json"
     save(path, session)
     out({"session_file": str(path), "questions": len(items), "requested": args.n,
          "missing": max(0, args.n - len(items)),
+         "models": [{"id": m["id"], "title": m["title"]} for m in models],
          "hint": "Read session_file with the Read tool. If questions are missing, write new ones "
                  "from the studied topics and send them as new_cards when recording."})
+
+
+def exam_models(d, index):
+    """Past or model exams the learner loaded, to copy their format in a mock exam."""
+    return [{"id": s["id"], "title": s.get("title") or s["name"], "pages": s.get("pages"),
+             "summary": s.get("summary", ""), "notes_path": str(d / s["notes"])}
+            for s in index["sources"] if s.get("role") == "exam" and (d / s["notes"]).exists()]
 
 
 def source_ids(topic):
@@ -2756,7 +2814,7 @@ def dashboard_data(profile, d, exams=None):
                    "topics": len(st), "studied": sum(1 for v in st.values() if v != "new"),
                    "mastered": sum(1 for v in st.values() if v == "mastered")},
         "sources": [{"name": s.get("title") or s["name"], "file": s["name"] if s.get("path") else "",
-                     "type": s["type"],
+                     "type": s["type"], "role": s.get("role", "notes"),
                      "pages": s.get("pages"), "added": s.get("added"), "summary": s.get("summary", ""),
                      "review": review_cmd(s["id"]) if s["id"] in covered else None}
                     for s in index["sources"]],
@@ -2899,6 +2957,29 @@ def cmd_delete(args):
          "note": "XP, streak and achievements are kept. Empty .trash by hand to free the space."})
 
 
+def cmd_reset(args):
+    """Deletes the whole profile: the learner, XP, streak, achievements and every exam.
+    Everything is moved to .trash, so it can still be recovered by hand."""
+    profile = get_profile()
+    if args.confirm != RESET_WORD:
+        raise LEError("to delete the whole profile and every exam, pass --confirm %s "
+                      "(ask the learner first)" % RESET_WORD)
+    root = home()
+    dest = root / ".trash" / ("profile-%s" % dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    dest.mkdir(parents=True, exist_ok=True)
+    exams = list_exams()
+    moved = []
+    for name in exams + ["profile.json", ".backups", ".cache", "exports"]:
+        src = root / name
+        if src.exists():
+            shutil.move(str(src), str(dest / name))
+            moved.append(name)
+    out({"reset": True, "learner": profile.get("name"), "exams_deleted": exams, "moved_to": str(dest),
+         "moved": moved,
+         "note": "Nothing is left in use: the next /learn starts a new setup. To recover, move the files "
+                 "back from moved_to. To free the space, empty .trash by hand."})
+
+
 # ----------------------------------------------------------------------------
 # cli
 # ----------------------------------------------------------------------------
@@ -2949,7 +3030,9 @@ def build_parser():
 
     rm = add("roadmap", None, "roadmap").add_subparsers(dest="sub")
     rm.required = True
-    subcmd(rm, "set", cmd_roadmap_set, True).add_argument("--drop", action="store_true")
+    sp = subcmd(rm, "set", cmd_roadmap_set, True)
+    sp.add_argument("--drop", action="store_true")
+    sp.add_argument("--dry-run", action="store_true", help="show the resulting plan without saving")
     subcmd(rm, "show", cmd_roadmap_show)
     lb = add("labels", None, "names of units, topics and materials").add_subparsers(dest="sub")
     lb.required = True
@@ -2976,6 +3059,8 @@ def build_parser():
     sp.add_argument("zip"); sp.add_argument("--force", action="store_true")
     sp = add("delete", cmd_delete, "move an exam to .trash", True)
     sp.add_argument("slug"); sp.add_argument("--confirm", default="")
+    add("reset", cmd_reset, "delete the whole profile and every exam (moved to .trash)",
+        True).add_argument("--confirm", default="")
     return p
 
 

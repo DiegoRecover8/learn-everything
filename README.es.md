@@ -6,7 +6,7 @@
 
 Un plugin para [Claude Code](https://claude.com/claude-code)
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-0.2.3-2a78d6)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-0.3.0-2a78d6)](CHANGELOG.md)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-0ca30c)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-3776ab)](https://www.python.org/)
 [![Tests](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml/badge.svg)](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml)
@@ -31,9 +31,9 @@ https://github.com/user-attachments/assets/e3641ba7-4212-4db5-afcc-65499a3eeaa2
 | 🧑‍🏫 **Explica y después pregunta** | Explicaciones cortas e interactivas sacadas de tus apuntes y, después, test, verdadero o falso, rellenar huecos, respuesta corta, desarrollo, ordenar y emparejar. |
 | 🔁 **Repetición espaciada** | SM-2 te vuelve a preguntar cada cosa en el momento justo, y siempre antes del examen. |
 | 🎯 **Repasa lo que elijas** | Un tema, una unidad entera, todo lo de un PDF o tus temas más flojos, cuando quieras. También desde un botón en cada tema del dashboard. |
-| 📝 **Simulacros** | Sin correcciones hasta el final, con nota y desglose por tema. |
+| 📝 **Simulacros** | Sin correcciones hasta el final, con nota y desglose por tema. Sube un examen de otro año y el simulacro copia su formato: número de preguntas, tipos, puntuación y tiempo. El plan te recomienda uno 4 semanas, 2 semanas, 1 semana y 2 días antes del examen. |
 | 🔥 **Rachas, XP, niveles y 16 logros** | Y protectores de racha, para que un mal día no te la borre. |
-| 📊 **Dashboard** | Una página HTML local: cuenta atrás, mapa de contenidos, roadmap, puntos fuertes y débiles, actividad, aciertos y repasos pendientes. Modo claro y oscuro. |
+| 📊 **Dashboard** | Una página HTML local: cuenta atrás, mapa de contenidos en un árbol plegable, roadmap, puntos fuertes y débiles, actividad, aciertos, repasos pendientes y simulacros recomendados. Modo claro y oscuro. |
 | 👋 **Un resumen cada vez que vuelves** | Qué viste la última vez, en qué vas fuerte, qué mejorar y el plan de hoy. |
 | 📚 **Varios exámenes a la vez** | Cada asignatura tiene su roadmap, sus preguntas y su dashboard; `/learn` te pregunta cuál estudiar. La racha y el XP son comunes. |
 | 🌍 **En cualquier idioma** | Estudia en tu idioma. El dashboard y las líneas de estado están en español, inglés, francés, alemán, italiano y portugués. |
@@ -84,7 +84,7 @@ Escribe `/learn` y Claude Code te los muestra todos.
 | `/learn:review` | Repasa un tema, una unidad, un documento o tus temas más flojos: `/learn:review gauss` |
 | `/learn:exam` | Simulacro de examen |
 | `/learn:dashboard` | Genera y abre los dashboards (uno por examen, con selector) |
-| `/learn:data` | Cambiar de examen, copia de seguridad, exportar, restaurar, borrar |
+| `/learn:data` | Cambiar de examen, copia de seguridad, exportar, restaurar, borrar un examen o tu perfil entero |
 
 También puedes decirlo con tus palabras: "pregúntame de la unidad 2", "tengo diapositivas nuevas", "¿cómo voy?".
 
@@ -111,7 +111,7 @@ Claude lee él mismo los escaneados y las fotos, así que no hace falta ninguna 
 
 **Una sesión** tiene tres partes: repasar las preguntas que vencen hoy, aprender el siguiente tema del roadmap y practicarlo con preguntas nuevas. Empieza con un breve resumen y termina con tu resultado, el XP ganado, tu racha y lo que toca mañana.
 
-**El plan.** Con fecha de examen, los temas pendientes se reparten entre los días que quedan, reservando aproximadamente la última quinta parte (mínimo dos días) para repaso y simulacros. Sin fecha, va a ritmo constante según tus minutos diarios. Si el plan exige más al día de lo que cabe en tu tiempo, te avisa.
+**El plan.** Con fecha de examen, los temas pendientes se reparten entre los días que quedan, reservando aproximadamente la última quinta parte (mínimo dos días) para repaso y simulacros. Antes de guardarlo ves el plan completo: temas por día, el día en que terminas el temario, los días de repaso y los simulacros recomendados. Sin fecha, va a ritmo constante según tus minutos diarios. Si el plan exige más al día de lo que cabe en tu tiempo, te avisa.
 
 **Los repasos.** Cada respuesta se puntúa de 0 a 5. Una buena respuesta aleja la pregunta (1 día, 6 días y cada vez más); una mala la trae de vuelta mañana. Cuando se acerca el examen, los intervalos se acortan para que toda pregunta se vuelva a ver a tiempo.
 
@@ -142,7 +142,7 @@ profile.json            tú: XP, nivel, racha y logros, comunes a todos tus exá
 - Tus archivos originales nunca se modifican ni se copian; solo se guardan los apuntes creados a partir de ellos.
 - Antes de cada cambio se hace una copia de seguridad (se conservan las 10 últimas en `.backups/`).
 - `/learn:data` exporta un examen a un zip, lo restaura en otro ordenador o lo borra. Los exámenes borrados van a `.trash/`, así que un error se puede deshacer.
-- Para eliminarlo todo, borra la carpeta `~/learn-everything/`.
+- Para eliminarlo todo, `/learn:data` puede borrar tu perfil entero (también va a `.trash/`), o borra la carpeta `~/learn-everything/`.
 
 ## ❓ Preguntas frecuentes
 

@@ -36,7 +36,7 @@ The output gives counts only. Open `session_file` with the **Read tool**: it hol
 
 Ask each question in `reviews`, one at a time, following `exercises.md`. Keep a private tally of `card id → quality (0-5)`.
 
-Keep it moving: short feedback when the answer is right, a real explanation when it is wrong. If the same idea fails twice in a row, stop and re-explain it from the notes before going on.
+Keep it moving: one or two lines when the answer is right, the full explanation of `exercises.md` ("Feedback") when it is wrong. If the same idea fails twice in a row, stop and re-explain it from the notes before going on.
 
 ## 3. Learn the new topic
 
@@ -49,9 +49,9 @@ For each topic in `new_topics`:
 
 If time is short, one well-learned topic beats two rushed ones. Leave the rest for tomorrow: the plan redistributes by itself.
 
-## 4. Record
+## 4. Save the session
 
-Send everything in one call:
+Say at most one short line to the learner ("💾 Saving your session…", in their language; never "record" or the command name), then send everything in one call:
 
 ```bash
 le.py record <<'JSON'
@@ -98,6 +98,7 @@ Then offer one more step with AskUserQuestion: "🔁 Review <the weakest topic>"
 
 - **Nothing due and no new topic**: the goal is already met. Offer `--extra`, a mock exam, or rest.
 - **`phase` is `review`**: all topics are studied. Sessions are reviews only; suggest a mock exam every few days.
+- **`plan.mocks.due` is true**: a recommended mock exam is planned for these days (`plan.mocks.dates` lists them: 4 weeks, 2 weeks, 1 week and 2 days before the exam). If the learner chose today's plan instead, end the session by offering "📝 Mock exam" as the first option of the closing question. It is optional: offer it once, do not insist.
 - **`phase` is `exam_day`**: a light warm-up of the weakest questions, no new content, and good luck.
 - **`phase` is `past`**: ask how it went, and whether to set a new date (`/learn:setup`) or archive the exam (`/learn:data`).
 - **`overload` is true**: say once that the plan is tight, and suggest more daily time or dropping low-weight topics.
