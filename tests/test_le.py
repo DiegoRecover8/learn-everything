@@ -1055,6 +1055,149 @@ class TestReset(Base):
         self.assertIn("profile.json", r["moved"])
 
 
+class TestFormulas(Base):
+    M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+    FRAC = ('<m:oMath><m:r><m:t>F=</m:t></m:r><m:f><m:num><m:r><m:t>k q</m:t></m:r></m:num>'
+            '<m:den><m:sSup><m:e><m:r><m:t>r</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup>'
+            '</m:sSup></m:den></m:f></m:oMath>')
+
+    def test_word_equations_come_out_as_latex(self):
+        w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        xml = ('<w:document xmlns:w="%s" xmlns:m="%s"><w:body>'
+               '<w:p><w:r><w:t>La fuerza es </w:t></w:r>%s<w:r><w:t> en newtons.</w:t></w:r></w:p>'
+               '<w:p><m:oMathPara><m:oMath><m:nary><m:naryPr><m:chr m:val="&#8721;"/></m:naryPr>'
+               '<m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup>'
+               '<m:e><m:r><m:t>i</m:t></m:r></m:e></m:nary><m:r><m:t>&#8804;</m:t></m:r>'
+               '<m:rad><m:deg/><m:e><m:r><m:t>x</m:t></m:r></m:e></m:rad></m:oMath></m:oMathPara></w:p>'
+               '</w:body></w:document>') % (w, self.M, self.FRAC)
+        f = self.files / "formulas.docx"
+        with zipfile.ZipFile(str(f), "w") as z:
+            z.writestr("word/document.xml", xml)
+        text = self.run_le("extract", f)
+        self.assertIn(r"La fuerza es $F=\frac{k q}{{r}^{2}}$ en newtons.", text)
+        self.assertIn(r"$$\sum_{i=1}^{n} i\le \sqrt{x}$$", text)
+
+    def test_powerpoint_equations_once_without_the_fallback_picture(self):
+        a = "http://schemas.openxmlformats.org/drawingml/2006/main"
+        mc = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+        slide = ('<p:sld xmlns:p="p" xmlns:a="%s" xmlns:m="%s" xmlns:mc="%s" xmlns:a14="a14"><mc:AlternateContent>'
+                 '<mc:Choice Requires="a14"><a:p><a:r><a:t>Coulomb: </a:t></a:r><a14:m>%s</a14:m></a:p></mc:Choice>'
+                 '<mc:Fallback><a:p><a:r><a:t>[picture of the equation]</a:t></a:r></a:p></mc:Fallback>'
+                 '</mc:AlternateContent></p:sld>') % (a, self.M, mc, self.FRAC)
+        f = self.files / "deck.pptx"
+        with zipfile.ZipFile(str(f), "w") as z:
+            z.writestr("ppt/slides/slide1.xml", slide)
+        text = self.run_le("extract", f)
+        self.assertIn(r"Coulomb: $F=\frac{k q}{{r}^{2}}$", text)
+        self.assertNotIn("picture of the equation", text)
+
+    def test_pdf_pages_with_garbled_formulas_are_flagged(self):
+        self.assertTrue(le.looks_like_maths("E = ∑ q_i / r² ≤ ∫ ρ dV, α + β = γ, ∂φ/∂x = ∇·E, Δ ≈ π, x" * 1))
+        self.assertTrue(le.looks_like_maths("Se tiene que\n" + "�" + " texto normal " * 20))
+        self.assertTrue(le.looks_like_maths("\n".join(["a", "=", "b", "2", "x", "+", "1", "y", "texto largo de la página"] * 2)))
+        self.assertFalse(le.looks_like_maths("La ley de Coulomb describe la fuerza entre dos cargas. " * 10))
+
+
+class TestSourcesNamedForTheLearner(Base):
+    def setUp(self):
+        super().setUp()
+        self.init(exam_date=day(30))
+        nb = self.files / "redes_neuronales.ipynb"
+        nb.write_text("{}", encoding="utf-8")
+        r = self.run_le("source", "add", payload={"path": str(nb), "title": "Redes neuronales"})
+        Path(r["notes_path"]).write_text("[cell 1]\nIntro\n\n[cell 4]\nBackprop\n\n[cell 9]\nOtro", encoding="utf-8")
+        self.run_le("roadmap", "set", payload={"units": [{"name": "U", "topics": [
+            {"name": "Backprop", "sources": ["s1 cell 4-5"]}]}]})
+
+    def test_notes_and_sessions_name_the_file_not_s1(self):
+        notes = self.run_le("notes", "t1")
+        self.assertIn('cite as "Redes neuronales (redes_neuronales.ipynb)" (cells 4-5)', notes)
+        self.assertIn("Backprop", notes)
+        self.run_le("record", payload={"studied_topics": ["t1"], "new_cards": [
+            self.card("t1", 1, source="s1 cell 4")]})
+        self.today = day(1)
+        sess = json.loads(Path(self.run_le("next")["session_file"]).read_text(encoding="utf-8"))
+        self.assertEqual(sess["reviews"][0]["source"], "Redes neuronales (redes_neuronales.ipynb), cell 4")
+        self.assertEqual(self.read("fisica-ii/cards.json")["cards"][0]["source"], "s1 cell 4")  # stored as is
+
+
+class TestAnswerPositions(Base):
+    def test_slots_are_even_and_options_are_shuffled(self):
+        import random as _r
+        slots = le.answer_slots(_r.Random(1))
+        self.assertEqual({x: slots["mcq_correct"].count(x) for x in "ABCD"}, {"A": 6, "B": 6, "C": 6, "D": 6})
+        self.assertEqual(slots["tf_answers"].count(True), 12)
+        first = 0
+        card = {"id": "c1", "topic": "t1", "type": "mcq", "prompt": "?", "options": ["right", "w1", "w2", "w3"],
+                "answer": "right"}
+        rng = _r.Random(7)
+        for _ in range(400):
+            item = le.session_item(card, {}, rng)
+            self.assertEqual(sorted(item["options"]), sorted(card["options"]))
+            first += item["options"][0] == "right"
+        self.assertTrue(60 < first < 140, first)  # about a quarter, not always first
+        self.assertEqual(card["options"][0], "right")  # the stored card is untouched
+
+    def test_sessions_carry_answer_slots(self):
+        self.init(exam_date=day(30))
+        self.roadmap(2)
+        sess = json.loads(Path(self.run_le("next")["session_file"]).read_text(encoding="utf-8"))
+        self.assertEqual(len(sess["answer_slots"]["mcq_correct"]), 24)
+
+
+class TestWindowsFriendly(Base):
+    def test_payload_from_a_file_in_utf8(self):
+        f = self.files / "init.json"
+        f.write_bytes(("﻿" + json.dumps({"name": "Íñigo", "language": "Español",
+                                               "exam": {"name": "Física II"}}, ensure_ascii=False)).encode("utf-8"))
+        self.run_le("init", "--in", f)
+        self.assertEqual(self.read("profile.json")["name"], "Íñigo")
+        self.assertIn("not found", self.run_le("record", "--in", self.files / "nope.json", ok=False))
+
+    def test_stdin_is_read_as_utf8(self):
+        env = dict(os.environ, LEARN_EVERYTHING_HOME=str(self.home), LE_TODAY=self.today, PYTHONIOENCODING="cp1252")
+        payload = json.dumps({"name": "Zoë", "exam": {"name": "Álgebra"}}, ensure_ascii=False).encode("utf-8")
+        r = subprocess.run([sys.executable, str(LE), "init"], input=payload, capture_output=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.read("profile.json")["name"], "Zoë")
+
+    def test_status_gives_the_command_and_today(self):
+        st = self.run_le("status")
+        self.assertIn(str(LE.resolve()), st["run"])
+        self.assertEqual(st["today"], {"date": day(0), "weekday": "Monday", "days_from_today": 0})
+
+    def test_date_command(self):
+        r = self.run_le("date", "+30", "20/1", "1/3/2026", "+1m", "--months", "2")
+        got = [(x["input"], x["date"], x["weekday"], x["days_from_today"]) for x in r["dates"]]
+        self.assertEqual(got, [("+30", "2026-04-01", "Wednesday", 30), ("20/1", "2027-01-20", "Wednesday", 324),
+                               ("1/3/2026", "2026-03-01", "Sunday", -1), ("+1m", "2026-04-02", "Thursday", 31)])
+        self.assertIn("March 2026", r["calendar"])
+        self.assertIn("April 2026", r["calendar"])
+        self.assertIn("not a real date", self.run_le("date", "31/2/2027", ok=False))
+        self.assertIn("cannot read", self.run_le("date", "next friday", ok=False))
+
+    def test_launcher_finds_a_python(self):
+        launcher = ROOT / "scripts" / "le.sh"
+        hook = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        self.assertIn("scripts/le.sh", hook["hooks"]["SessionStart"][0]["hooks"][0]["command"])
+        sh = subprocess.run(["sh", "-c", "true"], capture_output=True) if os.name != "nt" else None
+        if sh is None:
+            self.skipTest("no sh")
+        bindir = Path(self.tmp.name) / "bin"
+        bindir.mkdir()
+        (bindir / "python").symlink_to(sys.executable)  # python3 missing, as on many Windows setups
+        for tool in ("dirname",):
+            real = subprocess.run(["sh", "-c", "command -v " + tool], capture_output=True, text=True).stdout.strip()
+            (bindir / tool).symlink_to(real)
+        env = {"PATH": str(bindir), "LEARN_EVERYTHING_HOME": str(self.home), "LE_TODAY": self.today}
+        r = subprocess.run(["/bin/sh", str(launcher), "--version"], capture_output=True, text=True, env=env)
+        self.assertEqual(r.stdout.strip(), le.VERSION)
+        (bindir / "python").unlink()
+        r = subprocess.run(["/bin/sh", str(launcher), "status", "--hook"], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Python 3.8 or newer was not found", r.stdout)
+
+
 class TestPluginLayout(unittest.TestCase):
     def frontmatter(self, path):
         text = path.read_text(encoding="utf-8")

@@ -4,6 +4,19 @@ All notable changes are listed here. The project follows [semantic versioning](h
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-08
+
+### Fixed
+
+- **Windows.** The skills used `python3` and `<<'JSON'` payloads, which fail on Windows: `python3` is often missing there, and PowerShell has no heredocs. Now `le.py status` prints `run`, the exact command for that computer's Python, every payload command takes `--in <file.json>` (written with the Write tool, works in any shell), and payloads are read as UTF-8 whatever the console's encoding. The session-start hook goes through `scripts/le.sh`, which tries `python3`, `python` and `py -3`.
+- **Formulas.** Equations made with the Word or PowerPoint equation editor were dropped from `le.py extract`. They now come out as LaTeX (`$…$`, or `$$…$$` on their own line): fractions, powers, indices, roots, sums, integrals, brackets, accents and matrices. In PDFs, pages where formulas probably came out garbled are listed in `formula_pages`, with the command to render them so Claude writes them from the image.
+- **Materials named, not numbered.** Explanations and questions cited materials as `s1`, `s2`… Now `le.py notes` and the session files name each one by its title and file name (`Redes neuronales (redes.ipynb), cell 4`), and the skills cite them that way.
+- **The right option is no longer usually A.** Stored multiple-choice questions come with their options shuffled, and each session file has `answer_slots`, random positions for the right option of the new questions (and true or false for new true-or-false ones), so every letter comes up about as often.
+
+### Added
+
+- `le.py date`: today's date and weekday from the computer's clock, a calendar of the coming months, and dates checked with their weekday (`le.py date 20/1 +30 +2m`). Setup uses it for the exam date instead of working dates out from memory, and `le.py status` includes `today`.
+
 ## 0.3.0 — 2026-11-30
 
 ### Added

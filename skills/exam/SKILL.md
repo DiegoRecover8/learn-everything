@@ -3,14 +3,14 @@ name: exam
 description: Learn Everything — mock exam under exam conditions, with a mark and a breakdown by topic at the end.
 argument-hint: "[number of questions]"
 disable-model-invocation: true
-allowed-tools: Read, Write, Bash, AskUserQuestion
+allowed-tools: Read, Write, Bash, PowerShell, AskUserQuestion
 ---
 
 # Mock exam
 
 A rehearsal under exam conditions: no feedback until the end, then a mark and a breakdown.
 
-**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; if `CLAUDE_PLUGIN_ROOT` is empty it is `../../scripts/le.py` from this skill's base directory; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too. Also read `../learn/references/exercises.md` for how to ask and grade. Run `le.py status` first for the learner's language. If `choose_exam` is true and no exam was chosen yet in this conversation, ask which exam (AskUserQuestion, one option per exam in `exams`), then put `--exam <slug>` in every command.
+**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). On Windows, or if `python3` or a `<<'JSON'` payload fails, follow "On Windows, or when `python3` fails" in `../learn/SKILL.md`: the `run` command from `le.py status`, and payloads written to a file and passed with `--in`. It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too. Also read `../learn/references/exercises.md` for how to ask and grade. Run `le.py status` first for the learner's language. If `choose_exam` is true and no exam was chosen yet in this conversation, ask which exam (AskUserQuestion, one option per exam in `exams`), then put `--exam <slug>` in every command.
 
 ## 1. Agree the format
 

@@ -3,14 +3,14 @@ name: add
 description: Learn Everything — load study materials (PDF, Word, PowerPoint, Jupyter notebooks, photos, text) and build or extend the roadmap.
 argument-hint: "[file or folder]"
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Bash, Glob, AskUserQuestion
+allowed-tools: Read, Write, Edit, Bash, PowerShell, Glob, AskUserQuestion
 ---
 
 # Adding materials
 
 Each file is read **once**. You turn it into study notes saved in the data folder, and from then on everything works from those notes. The original is never needed again and never modified.
 
-**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; if `CLAUDE_PLUGIN_ROOT` is empty it is `../../scripts/le.py` from this skill's base directory; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too. Run `le.py status` first if you do not know the learner's language yet; if there is no profile, follow `../setup/SKILL.md` first. If `exams` lists several and you do not know which one the materials are for, ask, then use `--exam <slug>` on every command.
+**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). On Windows, or if `python3` or a `<<'JSON'` payload fails, follow "On Windows, or when `python3` fails" in `../learn/SKILL.md`: the `run` command from `le.py status`, and payloads written to a file and passed with `--in`. It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too. Run `le.py status` first if you do not know the learner's language yet; if there is no profile, follow `../setup/SKILL.md` first. If `exams` lists several and you do not know which one the materials are for, ask, then use `--exam <slug>` on every command.
 
 Supported: PDF, DOCX, PPTX, IPYNB (Jupyter), RTF, JPG, PNG, WEBP, GIF, TXT, MD, CSV.
 
@@ -70,21 +70,22 @@ For pasted material, send `{"pasted": true, "title": "...", "summary": "..."}` i
 
 For an exam model add `"role": "exam"`, and make the `summary` describe its format: "Final exam, June 2024: 30 multiple-choice questions, −0.33 per wrong answer, 60 minutes". The same call with `"role"` on a file already loaded changes its role.
 
-It returns the source `id` (for example `s1`) and `notes_path`.
+It returns the source `id` (for example `s1`) and `notes_path`. The id is internal: it is how the roadmap and the questions point to the material. The learner never sees it, so give every material a `title` they recognise (for a notebook, its topic or the name of the file), and when you mention a material to them, use that title or the file name, never `s1`.
 
 ## 5. Write the notes
 
 Write the notes with the Write tool to `notes_path`. These notes replace the original, so they must be **complete and faithful**, not a summary of a summary:
 
 - Follow the structure of the original, with headings.
-- Keep every definition, formula, law, date, name, list, classification and worked example. Write formulas in plain text or LaTeX.
+- Keep every definition, formula, law, date, name, list, classification and worked example.
+- **Formulas in LaTeX**, inline between `$…$` and on their own line between `$$…$$`, with every symbol, index and exponent. Word and PowerPoint equations already come out of `le.py extract` as LaTeX: keep them as they are. In PDFs, text extraction garbles formulas (fractions split over lines, missing symbols, odd characters): `le.py extract` lists those pages in `formula_pages` with a `render_formulas` command. Render them, read each image, and write the formulas from the image, not from the extracted text. Do the same for any other page where a formula looks broken. In notebooks, Markdown cells keep their LaTeX: copy it as it is.
 - Describe diagrams and figures in words: what they show and why they matter.
 - Mark where things come from with `[p. 12]`, `[slide 7]` or `[cell 4]` at the start of each page's content (keep the marks `le.py extract` printed), so that `le.py notes` can later pull out just the pages a topic needs.
 - Keep the wording of anything likely to be asked literally (definitions, articles of a law).
 - Do not add content that is not in the file. Do not leave out content because it looks secondary.
 - Use the language of the original.
 
-For a long file, write the notes as you go instead of holding the whole document in memory: the first part with the Write tool, then each next part appended in Bash with `cat >> "<notes_path>" <<'EOF'` … `EOF`. To change something already written (a heading, a page range), use the Edit tool. Do not use `sed -i`: it takes different arguments on macOS and Linux and fails on one of them.
+For a long file, write the notes as you go instead of holding the whole document in memory: the first part with the Write tool, then each next part appended in Bash with `cat >> "<notes_path>" <<'EOF'` … `EOF`. In PowerShell there is no `cat >>` heredoc: add each next part with the Edit tool instead (replace the last line of the file with itself followed by the new part). To change something already written (a heading, a page range), use the Edit tool. Do not use `sed -i`: it takes different arguments on macOS and Linux and fails on one of them.
 
 **Notes of an exam model.** Copy every question faithfully, with its number, points and options, plus the instructions, the scoring rules, the time allowed and the answers or solutions if the file has them. Start the notes with a short `## Format` section: number of questions, sections, types, scoring, penalties, time.
 

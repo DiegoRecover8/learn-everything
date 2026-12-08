@@ -2,7 +2,7 @@
 
 ## Question types
 
-Every question is stored as a card. `topic`, `type`, `prompt` and `answer` are required; `explanation` (why the answer is right) and `source` (`"s1 p.9"`) are strongly recommended.
+Every question is stored as a card. `topic`, `type`, `prompt` and `answer` are required; `explanation` (why the answer is right) and `source` (`"s1 p.9"`) are strongly recommended. `source` keeps the internal id so the script can find the notes; when you show a source to the learner, name the material (the session file gives it as `source` for stored questions and `source_names` for new topics, and `le.py notes` prints `cite as "…"`), never `s1`.
 
 | `type` | What it is | `answer` | Extra fields |
 |---|---|---|---|
@@ -30,7 +30,8 @@ Favour the types that match the exam:
 - Take them from the notes. One idea per question.
 - Ask for understanding and application, not only recall: "what happens if…", "why…", "which case applies…".
 - Wrong options must be plausible: the mistakes a real student makes.
-- Do not give the answer away in the prompt, and do not always put the right option in the same position.
+- Do not give the answer away in the prompt.
+- **Where the right option goes.** Writers tend to put the right answer first, and learners pick up on it. The session file has `answer_slots`, chosen at random by the script: `mcq_correct` says which letter (A to D) the right option takes in each new multiple-choice question you write, in order (first new question, first letter; with 3 options, skip any D), and `tf_answers` says whether each new true-or-false statement should be true or false. Follow them, so the right answer lands evenly on every letter and true and false come up about as often. Questions from the bank already come with their options shuffled: ask them in the order given.
 - For `cloze`, hide the key term, not a filler word.
 - For problems, use the data and notation of the materials, with new numbers.
 
@@ -38,7 +39,7 @@ Favour the types that match the exam:
 
 One question at a time, then wait.
 
-- `mcq`, `tf`: use AskUserQuestion with the options, so the learner can click. Shuffle the options. Do not mark any option as recommended and do not put hints in the descriptions. For `tf`, the options are exactly "✅ True" and "❌ False" (in the learner's language), nothing else.
+- `mcq`, `tf`: use AskUserQuestion with the options, so the learner can click, in the order decided above (do not move the right one to the top). Do not mark any option as recommended and do not put hints in the descriptions. For `tf`, the options are exactly "✅ True" and "❌ False" (in the learner's language), nothing else.
 - AskUserQuestion always adds its own free-text choice ("Other") at the end. You cannot remove it, so do not mention it and never add an option of your own like "Other" or "I don't know". If the learner types there anyway, grade what they wrote (for a `tf`, "verdadero", "V", "yes" and so on count as true).
 - `multi`: AskUserQuestion with `multiSelect`.
 - `cloze`, `short`, `essay`, `order`, `match`: ask in the conversation and let them type. For `order` and `match`, show the items shuffled.

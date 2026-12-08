@@ -15,6 +15,7 @@ Statistics are always computed on read, never stored.
 Every command prints one JSON object on stdout; errors go to stderr as JSON.
 """
 import argparse
+import calendar
 import base64
 import contextlib
 import datetime as dt
@@ -35,7 +36,7 @@ import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 TAG = "[Learn Everything]"
 
 SUPPORTED = {
@@ -154,10 +155,27 @@ def write_lock():
 _STDIN = []  # main() reads the payload before taking the write lock, so a slow pipe never holds it
 
 
+def read_payload(path=None):
+    """The JSON a command needs: from --in <file> (any shell, PowerShell included), or stdin.
+    Always decoded as UTF-8, whatever the console's own encoding is (cp1252 on Windows)."""
+    if path:
+        p = Path(path).expanduser()
+        if not p.is_file():
+            raise LEError("--in file not found: %s" % p)
+        return p.read_bytes().decode("utf-8-sig", errors="replace")
+    data = sys.stdin.buffer.read() if hasattr(sys.stdin, "buffer") else sys.stdin.read()
+    if isinstance(data, bytes):
+        try:
+            return data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return data.decode(sys.stdin.encoding or "latin-1", errors="replace")
+    return data
+
+
 def read_stdin_json():
     raw = _STDIN[0] if _STDIN else sys.stdin.read()
     if not raw.strip():
-        raise LEError("expected a JSON payload on stdin")
+        raise LEError("expected a JSON payload on stdin, or --in <file.json>")
     try:
         return json.loads(raw)
     except ValueError as e:
@@ -807,7 +825,8 @@ def cmd_status(args):
         return
     profile = get_profile(required=False)
     if not profile:
-        out({"next_action": "setup", "home": str(home()),
+        out({"next_action": "setup", "home": str(home()), "today": date_info(today(), today()),
+             "run": run_command(),
              "suggest": {"name": suggested_name(), "language": i18n().get(env_lang(), {}).get("name", "English")},
              "languages": [{"code": c, "name": p.get("name"), "flag": p.get("flag")} for c, p in i18n().items()],
              "education_levels": list(EDU_LEVELS)})
@@ -819,7 +838,7 @@ def cmd_status(args):
            "streak": streak(profile), "studied_today": today().isoformat() in profile.get("study_days", []),
            "freezes": profile.get("freezes", 0), "level": level_info(profile.get("xp", 0)),
            "achievements": len(profile.get("achievements", [])), "exams": exams,
-           "home": str(home())}
+           "home": str(home()), "today": date_info(today(), today()), "run": run_command()}
     if args.exam:
         res.update(summary(profile, exam_dir(profile, args.exam)))
     elif not slugs:
@@ -831,6 +850,63 @@ def cmd_status(args):
     if len(slugs) > 1 and not args.exam:
         res["choose_exam"] = True  # several exams: ask which one this session is for
     out(res)
+
+
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def resolve_date(text, day):
+    """'2027-01-20', '20/1', '20/01/2027', '20-1-27', '+30' (days), '+3w', '+2m' -> a date.
+    A day and month with no year is the next such date from today."""
+    t = str(text).strip().lower()
+    m = re.fullmatch(r"\+\s*(\d+)\s*([dwm]?)", t)
+    if m:
+        n, unit = int(m.group(1)), m.group(2) or "d"
+        if unit == "m":
+            month0 = day.month - 1 + n
+            y, mo = day.year + month0 // 12, month0 % 12 + 1
+            return dt.date(y, mo, min(day.day, calendar.monthrange(y, mo)[1]))
+        return day + dt.timedelta(days=n * (7 if unit == "w" else 1))
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", t)
+    try:
+        if m:
+            return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?", t)
+        if m:
+            d_, mo = int(m.group(1)), int(m.group(2))
+            if m.group(3):
+                y = int(m.group(3))
+                return dt.date(y + 2000 if y < 100 else y, mo, d_)
+            cand = dt.date(day.year, mo, d_)
+            return cand if cand >= day else dt.date(day.year + 1, mo, d_)
+    except ValueError:
+        raise LEError("not a real date: %r" % text)
+    raise LEError("cannot read %r as a date: use YYYY-MM-DD, D/M, D/M/YYYY or +N (days), +Nw, +Nm" % text)
+
+
+def date_info(d, day):
+    return {"date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()], "days_from_today": (d - day).days}
+
+
+def cmd_date(args):
+    """Today's date from the computer's clock, a calendar of the coming weeks, and any dates
+    given, checked and with their weekday. Dates are never worked out from memory."""
+    day = today()
+    res = {"today": date_info(day, day), "time": dt.datetime.now().strftime("%H:%M")}
+    if args.dates:
+        res["dates"] = [dict(date_info(resolve_date(x, day), day), input=x) for x in args.dates]
+    months, y, mo = [], day.year, day.month
+    for _ in range(max(1, min(12, args.months))):
+        months.append(calendar.TextCalendar(calendar.MONDAY).formatmonth(y, mo).rstrip())
+        y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+    res["calendar"] = "\n\n".join(months)
+    out(res)
+
+
+def run_command():
+    """The exact command that runs this script on this computer: the same Python, by full path.
+    On Windows, where `python3` often does not exist, this is what to type."""
+    return '"%s" "%s"' % (sys.executable or "python3", Path(__file__).resolve())
 
 
 def cmd_list(args):
@@ -1079,6 +1155,7 @@ def cmd_notes(args):
             a = int(m.group(2))
             rng.append((a, int(m.group(3)) if m.group(3) else a))
     chunks = []
+    by_id = source_index(d)
     for sid, ranges in wanted.items():
         path = d / "sources" / (sid + ".md")
         if not path.exists():
@@ -1086,9 +1163,12 @@ def cmd_notes(args):
             continue
         text = path.read_text(encoding="utf-8")
         part = None if None in ranges else notes_excerpt(text, ranges)
-        label = "whole file" if part is None else "pages " + ", ".join(
+        unit = {"slide": "slides", "cell": "cells"}.get(UNIT_WORD.get(by_id.get(sid, {}).get("type")), "pages")
+        label = "whole file" if part is None else unit + " " + ", ".join(
             "%d-%d" % r if r[0] != r[1] else str(r[0]) for r in ranges)
-        chunks.append("=== %s (%s) · %s ===\n%s" % (sid, label, path, (part if part is not None else text).strip()))
+        cite = source_label(sid, by_id)
+        chunks.append("=== %s · cite as \"%s\" (%s) · %s ===\n%s" % (
+            sid, cite, label, path, (part if part is not None else text).strip()))
     sys.stdout.write("\n\n".join(chunks) + "\n")
 
 
@@ -1100,15 +1180,112 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 
 
+M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+
+# Word and PowerPoint keep equations as OMML, apart from the normal text: without this
+# they vanish from the extracted text. They come out as LaTeX between $ (inline) or $$.
+_NARY = {"\u2211": "\\sum", "\u220f": "\\prod", "\u222b": "\\int", "\u222c": "\\iint", "\u222d": "\\iiint",
+         "\u222e": "\\oint", "\u22c3": "\\bigcup", "\u22c2": "\\bigcap", "\u2210": "\\coprod"}
+_ACCENT = {"\u0302": "\\hat", "\u0303": "\\tilde", "\u0304": "\\bar", "\u0305": "\\bar", "\u20d7": "\\vec",
+           "\u0307": "\\dot", "\u0308": "\\ddot", "\u030c": "\\check"}
+_SYMBOL = {"\u2264": "\\le ", "\u2265": "\\ge ", "\u2260": "\\ne ", "\u2248": "\\approx ", "\u00b1": "\\pm ",
+           "\u00d7": "\\times ", "\u00b7": "\\cdot ", "\u22c5": "\\cdot ", "\u00f7": "\\div ", "\u221e": "\\infty ",
+           "\u2202": "\\partial ", "\u2207": "\\nabla ", "\u2192": "\\to ", "\u21d2": "\\Rightarrow ",
+           "\u21d4": "\\Leftrightarrow ", "\u2208": "\\in ", "\u2209": "\\notin ", "\u2282": "\\subset ",
+           "\u2286": "\\subseteq ", "\u222a": "\\cup ", "\u2229": "\\cap ", "\u2200": "\\forall ",
+           "\u2203": "\\exists ", "\u2212": "-", "\u2061": ""}
+
+
+def _mval(el, path, default=None):
+    node = el.find(path)
+    return node.get(M + "val", default) if node is not None else default
+
+
+def omml(el):
+    """One OMML node (and its children) as LaTeX."""
+    if el is None:
+        return ""
+    tag = el.tag
+    kids = lambda: "".join(omml(c) for c in el)
+    part = lambda name: omml(el.find(M + name))
+    if tag == M + "t":
+        return "".join(_SYMBOL.get(ch, ch) for ch in (el.text or ""))
+    if tag in (M + "rPr", M + "ctrlPr") or tag.endswith("}rPr") or tag.endswith("Pr"):
+        return ""
+    if tag == M + "f":
+        return "\\frac{%s}{%s}" % (part("num"), part("den"))
+    if tag == M + "sSup":
+        return "{%s}^{%s}" % (part("e"), part("sup"))
+    if tag == M + "sSub":
+        return "{%s}_{%s}" % (part("e"), part("sub"))
+    if tag == M + "sSubSup":
+        return "{%s}_{%s}^{%s}" % (part("e"), part("sub"), part("sup"))
+    if tag == M + "sPre":
+        return "{}_{%s}^{%s}{%s}" % (part("sub"), part("sup"), part("e"))
+    if tag == M + "rad":
+        deg = part("deg")
+        return "\\sqrt[%s]{%s}" % (deg, part("e")) if deg.strip() else "\\sqrt{%s}" % part("e")
+    if tag == M + "nary":
+        ch = _mval(el, M + "naryPr/" + M + "chr", "\u222b")
+        op = _NARY.get(ch, ch)
+        sub, sup = part("sub"), part("sup")
+        return "%s%s%s %s" % (op, "_{%s}" % sub if sub.strip() else "", "^{%s}" % sup if sup.strip() else "", part("e"))
+    if tag == M + "d":
+        beg = _mval(el, M + "dPr/" + M + "begChr", "(")
+        end = _mval(el, M + "dPr/" + M + "endChr", ")")
+        sep = _mval(el, M + "dPr/" + M + "sepChr", ",")
+        inner = sep.join(omml(e) for e in el.findall(M + "e"))
+        fix = lambda c: {"{": "\\{", "}": "\\}", "": "."}.get(c, c)
+        return "\\left%s %s \\right%s" % (fix(beg), inner, fix(end))
+    if tag == M + "func":
+        return "%s %s" % (part("fName").strip(), part("e"))
+    if tag == M + "acc":
+        ch = _mval(el, M + "accPr/" + M + "chr", "\u0302")
+        return "%s{%s}" % (_ACCENT.get(ch, "\\hat"), part("e"))
+    if tag == M + "bar":
+        return "\\overline{%s}" % part("e")
+    if tag == M + "limLow":
+        return "%s_{%s}" % (part("e"), part("lim"))
+    if tag == M + "limUpp":
+        return "%s^{%s}" % (part("e"), part("lim"))
+    if tag == M + "groupChr":
+        return "\\underbrace{%s}" % part("e")
+    if tag == M + "m":
+        rows = [" & ".join(omml(e) for e in mr.findall(M + "e")) for mr in el.findall(M + "mr")]
+        return "\\begin{matrix}%s\\end{matrix}" % " \\\\ ".join(rows)
+    if tag == M + "eqArr":
+        return "\\begin{aligned}%s\\end{aligned}" % " \\\\ ".join(omml(e) for e in el.findall(M + "e"))
+    return kids()
+
+
+def math_text(el):
+    """$...$ for an inline equation, $$...$$ on its own line for a display one."""
+    if el.tag == M + "oMathPara":
+        body = " \\\\ ".join(re.sub(r"\s+", " ", omml(m)).strip() for m in el.iter(M + "oMath"))
+        return "\n$$%s$$\n" % body
+    return "$%s$" % re.sub(r"\s+", " ", omml(el)).strip()
+
+
+def _docx_runs(node, parts):
+    for child in node:
+        if child.tag in (M + "oMathPara", M + "oMath"):
+            parts.append(math_text(child))
+        elif child.tag == W + "t":
+            parts.append(child.text or "")
+        elif child.tag == W + "tab":
+            parts.append("\t")
+        elif child.tag in (W + "br", W + "cr"):
+            parts.append("\n")
+        elif child.tag == MC + "Fallback":
+            continue
+        else:
+            _docx_runs(child, parts)
+
+
 def _docx_par(p):
     parts = []
-    for node in p.iter():
-        if node.tag == W + "t":
-            parts.append(node.text or "")
-        elif node.tag == W + "tab":
-            parts.append("\t")
-        elif node.tag in (W + "br", W + "cr"):
-            parts.append("\n")
+    _docx_runs(p, parts)
     text = "".join(parts).strip()
     style = p.find("%spPr/%spStyle" % (W, W))
     if text and style is not None:
@@ -1134,11 +1311,28 @@ def extract_docx(z):
     return "\n\n".join(lines)
 
 
+def _pptx_runs(node, parts):
+    for child in node:
+        if child.tag in (M + "oMathPara", M + "oMath"):
+            parts.append(math_text(child).strip())
+        elif child.tag == A + "t":
+            parts.append(child.text or "")
+        elif child.tag == MC + "Fallback":  # the picture PowerPoint keeps of an equation: already read above
+            continue
+        else:
+            _pptx_runs(child, parts)
+
+
 def _pptx_text(xml_bytes):
     root = ET.fromstring(xml_bytes)
+    fallback = {id(p) for fb in root.iter(MC + "Fallback") for p in fb.iter(A + "p")}
     pars = []
     for p in root.iter(A + "p"):
-        text = "".join(t.text or "" for t in p.iter(A + "t")).strip()
+        if id(p) in fallback:
+            continue
+        parts = []
+        _pptx_runs(p, parts)
+        text = "".join(parts).strip()
         if text:
             pars.append(text)
     return pars
@@ -2107,6 +2301,19 @@ def emit_text(text, src, args, meta):
         out(meta)
 
 
+_MATH_CHARS = set("=+−×÷·±√∑∏∫∂∇∞≈≠≤≥→⇒⇔∈∉⊂⊆∪∩∀∃′″^αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ")
+
+
+def looks_like_maths(text):
+    """A page whose formulas probably came out garbled: maths symbols, characters the PDF's
+    fonts do not map to text, or formulas broken into one character per line."""
+    odd = sum(1 for ch in text if ch == "\ufffd" or "\ue000" <= ch <= "\uf8ff")
+    maths = sum(1 for ch in text if ch in _MATH_CHARS)
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    tiny = sum(1 for ln in lines if len(ln) <= 2)
+    return odd >= 3 or maths >= 12 or (len(lines) >= 10 and tiny >= max(6, len(lines) // 4))
+
+
 def cmd_extract(args):
     p = Path(args.file).expanduser()
     kind = SUPPORTED.get(p.suffix.lower())
@@ -2118,11 +2325,13 @@ def cmd_extract(args):
     if kind == "pdf":
         engine, pages = pdf_text(p)
         chosen = parse_pages(args.pages, len(pages)) if args.pages else list(range(1, len(pages) + 1))
-        parts, little = [], []
+        parts, little, maths = [], [], []
         for n in chosen:
             body = pages[n - 1].strip()
             if len(body) < 150:
                 little.append(n)
+            elif looks_like_maths(body):
+                maths.append(n)
             parts.append("[p. %d]\n%s" % (n, body))
         text = "\n\n".join(parts)
         meta = {"pages": len(pages), "engine": engine}
@@ -2131,6 +2340,11 @@ def cmd_extract(args):
         if little:
             meta["little_text"] = page_ranges(little)
             meta["render"] = 'le.py render "%s" --pages %s' % (p, page_ranges(little[:20]))
+        if maths:
+            meta["formula_pages"] = page_ranges(maths)
+            meta["render_formulas"] = 'le.py render "%s" --pages %s' % (p, page_ranges(maths[:20]))
+            meta["formula_hint"] = ("text extraction garbles formulas: render these pages, read each image, "
+                                    "and write every formula in the notes as LaTeX from the image")
     elif kind == "notebook":
         text, images = extract_notebook(p)
     elif kind == "rtf":
@@ -2352,6 +2566,56 @@ def cmd_cards_list(args):
 # commands: study loop
 # ----------------------------------------------------------------------------
 
+UNIT_WORD = {"pdf": "p.", "docx": "p.", "rtf": "p.", "pptx": "slide", "notebook": "cell"}
+
+
+def source_label(ref, by_id):
+    """'s3 p.4-6' -> 'Tema 2: Redes (redes.ipynb), cell 4-6': what a learner can recognise."""
+    m = REF.match(str(ref or ""))
+    if not m or m.group(1) not in by_id:
+        return str(ref or "")
+    s = by_id[m.group(1)]
+    title = s.get("title") or s["name"]
+    name = title if not s.get("path") or s["name"] == title else "%s (%s)" % (title, s["name"])
+    if m.group(2) is None:
+        return name
+    where = m.group(2) + ("-" + m.group(3) if m.group(3) else "")
+    return "%s, %s %s" % (name, UNIT_WORD.get(s.get("type"), "p."), where)
+
+
+def source_index(d):
+    return {s["id"]: s for s in load(d / "sources" / "index.json", default={"sources": []})["sources"]}
+
+
+def session_item(c, by_id, rng):
+    """A stored question as a session gets it: options shuffled (so the right one is not
+    always in the same place) and its source named the way the learner knows it."""
+    item = {k: c[k] for k in ("id", "topic", "type", "prompt", "options", "answer", "accepted",
+                              "rubric", "explanation", "source") if k in c}
+    if isinstance(item.get("options"), list) and c.get("type") in ("mcq", "multi"):
+        opts = list(item["options"])
+        rng.shuffle(opts)
+        item["options"] = opts
+    if item.get("source"):
+        item["source"] = source_label(item["source"], by_id)
+    return item
+
+
+def answer_slots(rng, n=24, k=4):
+    """Where to put the right option of the new multiple-choice questions written in a session,
+    and whether each new true-or-false is true. Chosen here because a writer left to itself
+    tends to put the right answer first."""
+    letters = "ABCD"[:k]
+    slots = []
+    while len(slots) < n:
+        block = list(letters)
+        rng.shuffle(block)
+        slots += block  # every letter equally often
+    tf = [True, False] * (n // 2)
+    rng.shuffle(tf)
+    return {"mcq_correct": slots[:n], "tf_answers": tf}
+
+
 def source_notes(d, refs):
     paths = []
     for ref in refs:
@@ -2387,9 +2651,9 @@ def cmd_next(args):
         n_new = max(n_new, 1)
     names = {t["id"]: (u["name"], t["name"]) for u, t in all_topics(exam)}
     reviews = []
+    by_id, rng = source_index(d), random.Random()
     for c in due[:n_reviews]:
-        item = {k: c[k] for k in ("id", "topic", "type", "prompt", "options", "answer", "accepted",
-                                  "rubric", "explanation", "source") if k in c}
+        item = session_item(c, by_id, rng)
         item["topic_name"] = names.get(c["topic"], ("", ""))[1]
         item["lapses"] = c.get("lapses", 0)
         reviews.append(item)
@@ -2402,10 +2666,11 @@ def cmd_next(args):
             new_topics.append({"id": t["id"], "name": t["name"], "unit": u["name"], "weight": t["weight"],
                                "summary": t.get("summary", ""), "concepts": t.get("concepts", []),
                                "sources": t["sources"], "notes_cmd": "le.py notes %s" % t["id"],
+                               "source_names": [source_label(r, by_id) for r in t["sources"]],
                                "notes_files": source_notes(d, t["sources"]),
                                "existing_cards": len(by.get(t["id"], []))})
     session = session_header(profile, exam, "study")
-    session.update(plan=plan, reviews=reviews, new_topics=new_topics)
+    session.update(plan=plan, reviews=reviews, new_topics=new_topics, answer_slots=answer_slots(rng))
     path = d / ".session.json"
     save(path, session)
     out({"session_file": str(path), "reviews": len(reviews),
@@ -2430,16 +2695,16 @@ def cmd_mock(args):
     chosen = [c for _, c in scored[:args.n]]
     rng.shuffle(chosen)
     items = []
+    by_id = source_index(d)
     for c in chosen:
-        item = {k: c[k] for k in ("id", "topic", "type", "prompt", "options", "answer", "accepted",
-                                  "rubric", "explanation", "source") if k in c}
+        item = session_item(c, by_id, rng)
         item["topic_name"] = names[c["topic"]]
         items.append(item)
     st = statuses(exam, cards)
     index = load(d / "sources" / "index.json", default={"sources": []})
     models = exam_models(d, index)
     session = session_header(profile, exam, "mock")
-    session.update(questions=items, requested=args.n, models=models, topics=[
+    session.update(questions=items, requested=args.n, models=models, answer_slots=answer_slots(random.Random()), topics=[
         {"id": t["id"], "name": t["name"], "weight": t["weight"], "status": st[t["id"]],
          "notes_files": source_notes(d, t["sources"])} for _, t in all_topics(exam) if t.get("studied")])
     path = d / ".session.json"
@@ -2523,9 +2788,9 @@ def cmd_review(args):
     pool = sorted((c for c in cards["cards"] if c["topic"] in ids), key=priority)
     names = {t["id"]: (u["name"], t) for u, t in all_topics(exam)}
     questions = []
+    by_id, rng = source_index(d), random.Random()
     for c in pool[:args.n]:
-        item = {k: c[k] for k in ("id", "topic", "type", "prompt", "options", "answer", "accepted",
-                                  "rubric", "explanation", "source") if k in c}
+        item = session_item(c, by_id, rng)
         item["topic_name"] = names[c["topic"]][1]["name"]
         questions.append(item)
     topics = []
@@ -2537,7 +2802,7 @@ def cmd_review(args):
                        "concepts": t.get("concepts", []), "sources": t["sources"],
                        "notes_cmd": "le.py notes %s" % tid})
     session = session_header(profile, exam, "review")
-    session.update(questions=questions, topics=topics)
+    session.update(questions=questions, topics=topics, answer_slots=answer_slots(rng))
     path = d / ".session.json"
     save(path, session)
     out({"session_file": str(path), "exam": exam["slug"], "topics": [t["name"] for t in topics],
@@ -2988,6 +3253,7 @@ def build_parser():
     p = argparse.ArgumentParser(prog="le.py", description="Learn Everything data engine")
     p.add_argument("--version", action="version", version=VERSION)
     p.add_argument("--exam", help="exam slug (default: the active exam)")
+    p.add_argument("--in", dest="in_file", help="read the JSON payload from this file instead of stdin")
     sub = p.add_subparsers(dest="cmd")
     sub.required = True
 
@@ -2995,17 +3261,22 @@ def build_parser():
         sp = sub.add_parser(name, help=help_)
         sp.set_defaults(fn=fn, writes=writes)
         sp.add_argument("--exam", default=argparse.SUPPRESS, help=argparse.SUPPRESS)  # also after the command
+        sp.add_argument("--in", dest="in_file", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
         return sp
 
     def subcmd(group, name, fn, writes=False):
         sp = group.add_parser(name)
         sp.set_defaults(fn=fn, writes=writes)
         sp.add_argument("--exam", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+        sp.add_argument("--in", dest="in_file", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
         return sp
 
     add("init", cmd_init, "create/update profile and exam (JSON on stdin)", True)
     add("status", cmd_status, "what to do today").add_argument("--hook", action="store_true")
     add("list", cmd_list, "list exams")
+    sp = add("date", cmd_date, "today's date, a calendar, and dates checked with their weekday")
+    sp.add_argument("dates", nargs="*", help="YYYY-MM-DD, D/M, D/M/YYYY, +30, +3w, +2m")
+    sp.add_argument("--months", type=int, default=3)
     add("switch", cmd_switch, "set the active exam", True).add_argument("slug")
 
     src = add("source", None, "materials").add_subparsers(dest="sub")
@@ -3073,7 +3344,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         if args.fn in (cmd_init, cmd_source_add, cmd_roadmap_set, cmd_labels_set, cmd_cards_add, cmd_record):
-            _STDIN[:] = [sys.stdin.read()]
+            _STDIN[:] = [read_payload(getattr(args, "in_file", None))]
         with write_lock() if getattr(args, "writes", False) else contextlib.nullcontext():
             args.fn(args)
     except LEError as e:

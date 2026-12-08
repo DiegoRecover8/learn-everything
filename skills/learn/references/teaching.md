@@ -13,7 +13,7 @@ The goal is that the learner could explain the topic to a classmate, not that th
 1. **Where it fits.** One or two sentences: what problem this topic solves and how it connects to what they already studied.
 2. **The rule, precisely.** State the definition, law or method exactly as the materials do, before any analogy. Precision first: an analogy on top of a vague rule produces confident wrong answers.
 3. **An analogy or picture.** Something from everyday life, a small table, or a text diagram. Say where the analogy stops working.
-4. **A worked example from the materials.** Go step by step and say why each step is taken. Cite it: `[Tema 1, p. 9]`.
+4. **A worked example from the materials.** Go step by step and say why each step is taken. Cite it by the material's name, as `le.py notes` prints it after `cite as`: `[Tema 1: Electrostática, p. 9]` or `[redes.ipynb, cell 4]`, never `[s1]`.
 5. **Typical mistakes.** The two or three errors students make with this topic, and how to avoid them.
 6. **Check.** One question that requires applying the idea, not repeating it. Wait for the answer before continuing.
 

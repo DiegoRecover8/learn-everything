@@ -2,12 +2,12 @@
 name: data
 description: Learn Everything — list or switch exams, back up, export, restore or delete your study data, or delete the whole profile.
 disable-model-invocation: true
-allowed-tools: Read, Bash, AskUserQuestion
+allowed-tools: Read, Write, Bash, PowerShell, AskUserQuestion
 ---
 
 # Managing data
 
-**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; if `CLAUDE_PLUGIN_ROOT` is empty it is `../../scripts/le.py` from this skill's base directory; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). It prints JSON; errors come as `{"error": ...}` on stderr. Speak the learner's language (`learner.language` from `le.py status`).
+**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). On Windows, or if `python3` or a `<<'JSON'` payload fails, follow "On Windows, or when `python3` fails" in `../learn/SKILL.md`: the `run` command from `le.py status`, and payloads written to a file and passed with `--in`. It prints JSON; errors come as `{"error": ...}` on stderr. Speak the learner's language (`learner.language` from `le.py status`).
 
 Everything lives in one folder: `~/learn-everything/`, or the folder in the `LEARN_EVERYTHING_HOME` environment variable. `le.py status` prints it as `home`.
 
