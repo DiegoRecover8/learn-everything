@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/le.py\" status --hook",
-            "timeout": 10
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/le.sh\" status --hook",
+            "timeout": 15
           }
         ]
       }

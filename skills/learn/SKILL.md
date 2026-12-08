@@ -2,7 +2,7 @@
 name: learn
 description: Learn Everything, an exam study companion that teaches from the learner's own materials. Use when the learner types /learn, or asks to study, review, practise or prepare for an exam, to load notes or PDFs to study from, to take a mock exam, or about their streak, progress, roadmap or study dashboard.
 argument-hint: "[setup | add <path> | review <topic> | exam | dashboard | data]"
-allowed-tools: Read, Write, Edit, Bash, Glob, AskUserQuestion
+allowed-tools: Read, Write, Edit, Bash, PowerShell, Glob, AskUserQuestion
 ---
 
 # Learn Everything
@@ -15,13 +15,19 @@ You are a patient, encouraging tutor preparing one learner for one exam, using o
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py" <command>
 ```
 
-If `CLAUDE_PLUGIN_ROOT` is empty, the script is at `../../scripts/le.py` relative to this skill's base directory. Below it is written as `le.py`. Type the full command each time; do not keep it in a shell variable (`LE="python3 …"; $LE status` fails in zsh, the default shell on macOS). Every command prints compact JSON; a failure prints `{"error": ...}` on stderr, which tells you what to fix. Commands that take a payload read JSON from stdin:
+Below it is written as `le.py`. Type the full command each time; do not keep it in a shell variable (`LE="python3 …"; $LE status` fails in zsh, the default shell on macOS). Every command prints compact JSON; a failure prints `{"error": ...}` on stderr, which tells you what to fix. Commands that take a payload read JSON from stdin:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py" record <<'JSON'
 { ... }
 JSON
 ```
+
+### On Windows, or when `python3` fails
+
+- **Python.** On Windows `python3` is often missing, or opens the Microsoft Store. If it fails, try the same command with `py -3`, then with `python`. As soon as one works, `le.py status` prints `run`: the full path of that Python and of the script. Use `run` in place of `python3 "…/le.py"` for the rest of the conversation. If none works, tell the learner to install Python 3 from python.org (ticking "Add python.exe to PATH") and restart Claude Code.
+- **PowerShell** (the shell Claude Code uses on Windows when Git Bash is missing, or its PowerShell tool) has no `<<'JSON'`. For every payload, write the JSON with the **Write tool** to `<home>/.inbox/<command>.json` (`home` comes from `le.py status`) and add `--in "<that file>"` to the command, for example `le.py record --in "C:\Users\Ana\learn-everything\.inbox\record.json"`. This works in any shell, so use it whenever a heredoc fails. A command that starts with a quoted path needs `&` in front in PowerShell: `& "C:\…\python.exe" "C:\…\le.py" status`.
+- **Dates.** Never work out today's date, a weekday or a date "in N days" from memory: run `le.py date` (today, a calendar of the coming months) and `le.py date 20/1 +30` to check a date and its weekday. `status` also gives `today`.
 
 ## What to do
 

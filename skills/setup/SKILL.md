@@ -3,14 +3,14 @@ name: setup
 description: Learn Everything — create your profile and an exam, or change your exam date, daily time, language or level.
 argument-hint: "[what to change]"
 disable-model-invocation: true
-allowed-tools: Read, Write, Bash, Glob, AskUserQuestion
+allowed-tools: Read, Write, Bash, PowerShell, Glob, AskUserQuestion
 ---
 
 # Setup
 
 Creates the learner profile and an exam, or edits them. It takes about a minute.
 
-**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; if `CLAUDE_PLUGIN_ROOT` is empty it is `../../scripts/le.py` from this skill's base directory; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too.
+**Basics.** The script is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/le.py"` (written `le.py` below; type the full command each time, never through a shell variable such as `$LE`, which zsh does not split into words). On Windows, or if `python3` or a `<<'JSON'` payload fails, follow "On Windows, or when `python3` fails" in `../learn/SKILL.md`: the `run` command from `le.py status`, and payloads written to a file and passed with `--in`. It prints JSON; errors come as `{"error": ...}` on stderr. The rules in `../learn/SKILL.md` ("Rules that always apply") hold here too.
 
 **Every question goes through AskUserQuestion**, so the learner clicks instead of typing. AskUserQuestion takes up to 4 questions per call and **2 to 4 options per question**, never more.
 
@@ -45,7 +45,9 @@ From here on, write every question, option and description in the chosen languag
    - 💼 Professional or competitive exam: certifications (IT, languages, finance), licences, and public-service competitive exams such as the Spanish *oposiciones*.
    Save the code: `secondary`, `university`, `postgraduate` or `professional`. If they type something else, save their words.
 3. **Exam name** (header "Exam"). Up to two suggestions from what you know: the command arguments, the name of the working folder if it looks like a subject, files they mentioned. Always include "📂 Name it from my materials" and "✏️ Type the name".
-4. **Exam date** (header "Date"). Four options, the real date in each description, computed from today: "📅 In about a month", "📅 In about 3 months", "✏️ Type the exact date", "🤷 No date yet". Save it as `YYYY-MM-DD`, or `null` for no date. A typed date can come in any form ("15/01", "next Friday", "20 de enero"): turn it into `YYYY-MM-DD`, choosing the next such date in the future, and repeat it back in the confirmation.
+4. **Exam date** (header "Date"). Four options, the real date in each description: "📅 In about a month", "📅 In about 3 months", "✏️ Type the exact date", "🤷 No date yet". Get those dates from the computer's calendar, never from memory: run `le.py date +1m +3m` before the call and use its `dates` (date and weekday). Save the date as `YYYY-MM-DD`, or `null` for no date.
+
+   A typed date can come in any form ("15/01", "next Friday", "20 de enero"). Check it with `le.py date`: give it the day and month (`le.py date 20/1`, or `20/1/2027` with a year; without a year it takes the next one in the future). For words such as "next Friday" or "in two weeks", read the `calendar` that `le.py date` prints to find the day, then check it the same way. Repeat it back in the confirmation with its weekday from the output ("Wednesday 20 January 2027, 43 days from today"). If the date is in the past, or the weekday surprises the learner, ask again.
 
 Then ask the typed answers, if any, one plain-text question each.
 

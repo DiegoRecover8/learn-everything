@@ -6,7 +6,7 @@
 
 A plugin for [Claude Code](https://claude.com/claude-code)
 
-[![Version](https://img.shields.io/badge/version-0.3.0-2a78d6)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.1-2a78d6)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0ca30c)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-3776ab)](https://www.python.org/)
 [![Tests](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml/badge.svg)](https://github.com/DiegoRecover8/learn-everything/actions/workflows/tests.yml)
@@ -42,6 +42,8 @@ https://github.com/user-attachments/assets/e3641ba7-4212-4db5-afcc-65499a3eeaa2
 ## 🚀 Install
 
 You need [Claude Code](https://claude.com/claude-code) and Python 3.8 or newer (already installed on macOS and most Linux systems). Nothing else.
+
+**On Windows**, install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". It works in PowerShell and in Git Bash; with [Git for Windows](https://git-scm.com/download/win) installed, the session-start summary shows up too.
 
 ```bash
 claude plugin marketplace add DiegoRecover8/learn-everything
